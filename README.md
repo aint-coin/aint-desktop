@@ -58,6 +58,20 @@ go test ./...       # tests
 `make` targets: `build`, `run`, `test`, `vet`, `fmt`, `tidy`, `clean`,
 `build-deb`, `build-dmg`, and `help`.
 
+## Icons
+
+The icons live in `assets/`. When the artwork changes, regenerate the derived
+files:
+
+```sh
+go run ./tools/mkico assets/trayicon.png assets/trayicon.ico   # Windows icon resource
+go run ./tools/rendericons assets/trayicon.svg /tmp/icons      # PNG set installed by the .deb
+```
+
+`assets/trayicon.ico` must be a real icon resource (it is embedded in the binary
+for the Windows tray icon and used by `installer.iss`); a PNG renamed to `.ico`
+makes the Inno Setup build fail with `Icon file is invalid`.
+
 ## Releases
 
 Bump the version in `version.iss`, then push to the `release` branch (or run the
