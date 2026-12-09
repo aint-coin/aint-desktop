@@ -1,6 +1,6 @@
 # Builds the Debian package (.deb), the Windows installer (.exe), and the macOS
-# disk image (.dmg). Every push builds the artifacts; pushing to the `release`
-# branch (or a manual run) also publishes them as a GitHub Release.
+# disk image (.dmg), then publishes them as a GitHub Release whenever a change
+# is pushed to the `release` branch (or the workflow is run manually).
 #
 # The release tag/name come from the version in `version.iss` (single source
 # of truth), e.g. version "0.1.0" -> tag "v0.1.0" and assets:
@@ -12,7 +12,6 @@ name: Release
 on:
   push:
     branches:
-      - main
       - release
   workflow_dispatch: {}
 
@@ -124,13 +123,11 @@ jobs:
           if-no-files-found: error
 
   # ---------------------------------------------------------------------------
-  # Publish a GitHub Release with all artifacts. Only the `release` branch (and
-  # manual runs) publishes, so ordinary pushes to main just build artifacts.
+  # Publish a GitHub Release with all artifacts.
   # ---------------------------------------------------------------------------
   release:
     name: Publish GitHub Release
     needs: [build-deb, build-exe, build-macos]
-    if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/release'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout

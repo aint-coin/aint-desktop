@@ -67,5 +67,5 @@ Bump the version in `version.iss`, then push to the `release` branch (or run the
 * `dist/aint-desktop-setup-<version>.exe`
 * `dist/Aint-Desktop-<version>.dmg`
 
-and publishes them as a GitHub Release tagged `v<version>`. Pushes to `main`
-build the same artifacts without creating a release.
+and publishes them as a GitHub Release tagged `v<version>`. Pushes to other
+branches (including `main`) only run the tests you run locally — no CI builds.
