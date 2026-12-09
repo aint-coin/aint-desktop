@@ -115,6 +115,15 @@ Filename: "{sys}\msiexec.exe"; \
     Flags: waituntilterminated runhidden; \
     Tasks: javaruntime; Check: JavaNeeded
 
+; The window downloads the Aint node (aint-all.jar, aint.conf and the
+; node1..node3 folders) into the application folder, which Program Files keeps
+; read-only for standard users. Grant the built-in Users group write access
+; there; the SID is used so the entry works on non-English Windows too.
+Filename: "{sys}\icacls.exe"; \
+    Parameters: """{app}"" /grant *S-1-5-32-545:(OI)(CI)M"; \
+    StatusMsg: "Allowing the application folder to be written..."; \
+    Flags: runhidden waituntilterminated
+
 ; Optionally launch Aint Desktop when the installer finishes.
 ; "nowait" is required: it is a system-tray app that keeps running until quit.
 Filename: "{app}\{#MyAppExeName}"; Description: "Launch {#MyAppName} now"; Flags: nowait postinstall skipifsilent

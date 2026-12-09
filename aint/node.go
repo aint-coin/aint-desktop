@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -115,7 +116,7 @@ func (m *nodeManager) run(ctx context.Context) error {
 		return err
 	}
 	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return fmt.Errorf("create %s: %w", dir, err)
+		return nodeWriteError(dir, err)
 	}
 
 	jar, conf, err := latestNodeAssets(ctx)
@@ -158,7 +159,7 @@ func (m *nodeManager) download(ctx context.Context, url, path string) error {
 	partial := path + ".part"
 	file, err := os.Create(partial)
 	if err != nil {
-		return fmt.Errorf("create %s: %w", partial, err)
+		return nodeWriteError(filepath.Dir(partial), err)
 	}
 
 	_, copyErr := m.copyProgress(file, resp.Body)
@@ -285,4 +286,13 @@ func latestNodeAssets(ctx context.Context) (jar, conf releaseAsset, err error) {
 		return jar, conf, fmt.Errorf("the latest aint release (%s) has no %s", release.TagName, nodeConfName)
 	}
 	return jar, conf, nil
+}
+
+// nodeWriteError explains a failure to write the node, which is almost always the
+// folder being read-only for the user running the application.
+func nodeWriteError(dir string, err error) error {
+	if errors.Is(err, fs.ErrPermission) {
+		return fmt.Errorf("Aint Desktop is not allowed to write to %s: run it as an administrator, or install it in a folder you can write to", dir)
+	}
+	return fmt.Errorf("write to %s: %w", dir, err)
 }

@@ -4,10 +4,13 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
+	"io/fs"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -148,5 +151,22 @@ func TestNodeInstalled(t *testing.T) {
 	}
 	if !nodeInstalled() {
 		t.Error("a complete node is not reported as installed")
+	}
+}
+
+// TestNodeWriteError checks that a read-only folder is explained in the window
+// instead of surfacing a bare "access denied".
+func TestNodeWriteError(t *testing.T) {
+	permission := nodeWriteError("/opt/aint-desktop", fs.ErrPermission)
+	if !strings.Contains(permission.Error(), "not allowed to write to /opt/aint-desktop") {
+		t.Errorf("permission error = %q", permission)
+	}
+	if !strings.Contains(permission.Error(), "administrator") {
+		t.Errorf("permission error does not say what to do: %q", permission)
+	}
+
+	other := nodeWriteError("/tmp/x", errors.New("disk full"))
+	if !strings.Contains(other.Error(), "disk full") {
+		t.Errorf("other error = %q", other)
 	}
 }

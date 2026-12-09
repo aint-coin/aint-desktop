@@ -20,10 +20,11 @@ Start/Stop buttons.
 
 Everything the node needs lives in the **folder Aint Desktop was started from**
 (the same folder as the `node1`, `node2` and `node3` directories): `aint-all.jar`
-and `aint.conf` are written there, so that folder has to be writable. On Windows
-the installer puts the application in `C:\Program Files\Aint Desktop`, which a
-normal user cannot write to — install it somewhere writable (or start the app as
-administrator) to download the node there.
+and `aint.conf` are written there, so that folder has to be writable. The Windows
+installer therefore grants the built-in Users group write access to its
+installation folder (`C:\Program Files\Aint Desktop` is read-only for standard
+users otherwise); if the application still cannot write there — an old install,
+or a folder it has no rights on — the window says so instead of failing silently.
 
 From then on the window lists three nodes, each with a status dot and a
 Start/Stop button. Every node runs in its own directory next to the application
