@@ -231,6 +231,8 @@ end;
   them up, showing the download progress. Returns False when they could not be
   downloaded, so setup stops instead of installing without the node. }
 function PrepareDownloads: Boolean;
+var
+  Error: String;
 begin
   Result := False;
   if DownloadsPrepared then
@@ -275,9 +277,11 @@ begin
       if DownloadPage.AbortedByUser then
         Log('The Aint node download was aborted by the user.')
       else
-        SuppressibleMsgBox(AddPeriod(Format('%s: %s',
-          [DownloadPage.LastBaseNameOrUrl, GetExceptionMessage])),
-          mbCriticalError, MB_OK, IDOK);
+      begin
+        Error := Format('%s: %s', [DownloadPage.LastBaseNameOrUrl,
+          GetExceptionMessage]);
+        SuppressibleMsgBox(AddPeriod(Error), mbCriticalError, MB_OK, IDOK);
+      end;
     end;
   finally
     DownloadPage.Hide;
