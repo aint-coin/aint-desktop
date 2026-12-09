@@ -7,15 +7,15 @@
   <link rel="stylesheet" href="/static/bootstrap.min.css">
 </head>
 <body class="bg-white">
-  <!-- The logo sits 50px below the top; the block below is centred in the rest
-       of the window. -->
-  <main class="container d-flex flex-column" style="max-width: 40rem; height: 100vh; padding-top: 50px;">
-    <div class="text-center">
-      <img src="/logo.png" alt="Aint" width="850" height="200" class="img-fluid"
-           style="max-width: 200px; height: auto;">
-    </div>
+  <!-- The logo sits on its own, 50px below the top of the window: it must not
+       push the block below it off centre. -->
+  <img src="/logo.png" alt="Aint" width="850" height="200"
+       class="position-absolute start-50 translate-middle-x"
+       style="top: 50px; max-width: 200px; height: auto;">
 
-    <div class="flex-grow-1 d-flex flex-column justify-content-center">
+  <!-- The card with the buttons is centred in the whole window. -->
+  <main class="d-flex align-items-center justify-content-center" style="min-height: 100vh;">
+    <div class="w-100 px-3" style="max-width: 40rem;">
       <!-- Shown while the node still has to be downloaded. -->
       <div class="card border-0 shadow-sm d-none" id="node">
         <div class="card-body text-center p-4">
