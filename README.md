@@ -77,7 +77,9 @@ size they need instead of scaling a single image — with only a large image, th
 Cinnamon window list scaled it down and looked blurry. Those images also keep a
 margin of 5% per side, because the artwork is a full-bleed disc while theme icons
 are padded (Mint-Y fills 30 of its 32px); without it the window-list entry looked
-about 10% bigger than the icons next to it.
+about 10% bigger than the icons next to it. Every size is rasterized oversampled
+(up to 8x, filtered back down in `internal/svgicon`), since drawing this artwork
+directly at 16-32px leaves its thin strokes with stair-stepped edges.
 
 On Windows the ICO resource is used, whose images are applied with `WM_SETICON`
 (small = title bar, big = taskbar and Alt+Tab); the Windows binary is built

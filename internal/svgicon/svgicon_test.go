@@ -134,6 +134,29 @@ func TestRenderInset(t *testing.T) {
 	}
 }
 
+// TestSupersampleFor pins the oversampling factors. Small icons are drawn several
+// times larger and filtered down -- drawing the artwork directly at panel sizes
+// leaves its thin strokes with stair-stepped edges -- and the largest render stays
+// at 256px so that opening a window stays cheap.
+func TestSupersampleFor(t *testing.T) {
+	for _, test := range []struct{ size, want int }{
+		{size: 16, want: 8},
+		{size: 24, want: 8},
+		{size: 32, want: 8},
+		{size: 48, want: 4},
+		{size: 64, want: 4},
+		{size: 128, want: 2},
+		{size: 256, want: 1},
+	} {
+		if got := supersampleFor(test.size); got != test.want {
+			t.Errorf("supersampleFor(%d) = %d, want %d", test.size, got, test.want)
+		}
+		if render := test.size * supersampleFor(test.size); render > 256 {
+			t.Errorf("%dpx icon renders at %dpx, want at most 256px", test.size, render)
+		}
+	}
+}
+
 // inkBounds returns the bounding box of the pixels that are not transparent. It
 // reports an empty box as (-1, -1, -1, -1).
 func inkBounds(img image.Image) (minX, minY, maxX, maxY int) {
