@@ -5,3 +5,6 @@
 /installer/
 *.deb
 *.dmg
+node1
+node2
+node3

@@ -1,11 +1,13 @@
 package aint
 
 import (
+	"crypto/sha256"
 	"os"
 	"path/filepath"
 	"runtime"
 	"strings"
 	"testing"
+	"time"
 )
 
 // sampleNodeConf mirrors the shape of the aint.conf the node ships with.
@@ -131,14 +133,9 @@ func TestPrepareNode(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read the seed: %v", err)
 	}
-	seed := strings.TrimSpace(string(seedBytes))
-	if len(seed) < 64 {
-		t.Errorf("seed %q looks too short for 64 random bytes in base58", seed)
-	}
-	for _, c := range seed {
-		if !strings.ContainsRune(base58Alphabet, c) {
-			t.Fatalf("seed %q contains %q, which is not base58", seed, c)
-		}
+	mnemonic := strings.TrimSpace(string(seedBytes))
+	if words := strings.Fields(mnemonic); len(words) != mnemonicWords {
+		t.Errorf("seed has %d words, want %d: %q", len(words), mnemonicWords, mnemonic)
 	}
 
 	confPath := filepath.Join(dir, "aint1.conf")
@@ -146,8 +143,9 @@ func TestPrepareNode(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read the configuration: %v", err)
 	}
-	if !strings.Contains(string(conf), `seed = "`+seed+`"`) {
-		t.Error("the configuration does not contain the seed")
+	// The configuration holds the base58 form of the same seed.
+	if want := `seed = "` + base58Encode([]byte(mnemonic)) + `"`; !strings.Contains(string(conf), want) {
+		t.Errorf("the configuration does not contain %s", want)
 	}
 	if !strings.Contains(string(conf), dir) {
 		t.Errorf("the configuration does not use %s as its directory", dir)
@@ -203,9 +201,11 @@ func TestStartStopNode(t *testing.T) {
 		}
 	}
 
-	// A stand-in for java that runs until it is asked to stop.
+	// A stand-in for java that records its arguments and runs until it is asked
+	// to stop.
+	argsPath := filepath.Join(t.TempDir(), "args.txt")
 	javaPath := filepath.Join(t.TempDir(), "java")
-	script := "#!/bin/sh\ntrap 'exit 0' TERM INT\nwhile true; do sleep 1; done\n"
+	script := "#!/bin/sh\nprintf '%s\\n' \"$@\" > " + argsPath + "\ntrap 'exit 0' TERM INT\nwhile true; do sleep 1; done\n"
 	if err := os.WriteFile(javaPath, []byte(script), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -215,6 +215,18 @@ func TestStartStopNode(t *testing.T) {
 
 	if err := controller.Start(1); err != nil {
 		t.Fatalf("start node 1: %v", err)
+	}
+
+	// Let the stand-in record its arguments before the node is stopped.
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		if _, err := os.Stat(argsPath); err == nil {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("java was not started")
+		}
+		time.Sleep(10 * time.Millisecond)
 	}
 
 	status := controller.Status()[0]
@@ -237,5 +249,78 @@ func TestStartStopNode(t *testing.T) {
 
 	if _, err := os.Stat(filepath.Join(nodeDirFor(1), "aint1.conf")); err != nil {
 		t.Errorf("node 1 has no configuration: %v", err)
+	}
+
+	// The node has to run with the module access its RocksDB layer needs.
+	args, err := os.ReadFile(argsPath)
+	if err != nil {
+		t.Fatalf("read the java arguments: %v", err)
+	}
+	for _, want := range []string{
+		"-XX:+ExitOnOutOfMemoryError",
+		"--add-opens=java.base/sun.nio.ch=ALL-UNNAMED",
+		"--add-opens=java.base/java.util.concurrent.atomic=ALL-UNNAMED",
+		"-jar",
+		filepath.Join(nodeDirFor(1), "aint1.conf"),
+	} {
+		if !strings.Contains(string(args), want+"\n") {
+			t.Errorf("java was not given %q:\n%s", want, args)
+		}
+	}
+}
+
+// TestMnemonic checks that the generated seed is a valid 15 word BIP39 mnemonic:
+// every word is in the wordlist and the checksum matches the entropy.
+func TestMnemonic(t *testing.T) {
+	if len(bip39Words) != 2048 {
+		t.Fatalf("the wordlist has %d words, want 2048", len(bip39Words))
+	}
+
+	index := make(map[string]int, len(bip39Words))
+	for i, word := range bip39Words {
+		index[word] = i
+	}
+
+	mnemonic, err := newMnemonic()
+	if err != nil {
+		t.Fatalf("newMnemonic: %v", err)
+	}
+
+	words := strings.Fields(mnemonic)
+	if len(words) != mnemonicWords {
+		t.Fatalf("got %d words, want %d: %q", len(words), mnemonicWords, mnemonic)
+	}
+
+	// Words back to bits: 165 bits, of which the first 160 are the entropy.
+	bits := make([]byte, 0, len(words)*11)
+	for _, word := range words {
+		value, ok := index[word]
+		if !ok {
+			t.Fatalf("%q is not in the BIP39 wordlist", word)
+		}
+		for i := 10; i >= 0; i-- {
+			bits = append(bits, byte((value>>uint(i))&1))
+		}
+	}
+
+	entropy := make([]byte, mnemonicEntropyBytes)
+	for i := 0; i < len(entropy)*8; i++ {
+		entropy[i/8] = entropy[i/8]<<1 | bits[i]
+	}
+
+	checksum := sha256.Sum256(entropy)
+	for i := 0; i < mnemonicChecksumBits; i++ {
+		want := (checksum[0] >> uint(7-i)) & 1
+		if bits[len(entropy)*8+i] != want {
+			t.Fatalf("checksum bit %d is %d, want %d: %q", i, bits[len(entropy)*8+i], want, mnemonic)
+		}
+	}
+
+	other, err := newMnemonic()
+	if err != nil {
+		t.Fatalf("newMnemonic: %v", err)
+	}
+	if other == mnemonic {
+		t.Error("two mnemonics came out the same")
 	}
 }

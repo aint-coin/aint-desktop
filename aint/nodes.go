@@ -1,7 +1,6 @@
 package aint
 
 import (
-	"crypto/rand"
 	"errors"
 	"fmt"
 	"os"
@@ -108,7 +107,7 @@ func (c *nodesController) Start(index int) error {
 	defer logFile.Close()
 
 	confPath := filepath.Join(dir, fmt.Sprintf("aint%d.conf", index))
-	cmd := exec.Command(javaCommand, "-jar", jarPath, confPath)
+	cmd := exec.Command(javaCommand, javaArgs(jarPath, confPath)...)
 	cmd.Dir = dir
 	cmd.Stdout = logFile
 	cmd.Stderr = logFile
@@ -244,16 +243,6 @@ func nodeJarPath() (string, error) {
 	return path, nil
 }
 
-// newSeed returns a base58 seed of 64 random bytes, the size the node uses for a
-// freshly generated wallet.
-func newSeed() (string, error) {
-	raw := make([]byte, 64)
-	if _, err := rand.Read(raw); err != nil {
-		return "", fmt.Errorf("generate a seed: %w", err)
-	}
-	return base58Encode(raw), nil
-}
-
 // prepareNode makes sure node index has its directory, its seed and its own
 // configuration, generating them when they are missing (first run), and returns
 // the directory.
@@ -273,16 +262,18 @@ func prepareNode(index int) (string, error) {
 		return "", err
 	}
 
-	seed, err := newSeed()
+	// The seed is a 15 word mnemonic, shown in seedN.txt and stored in the
+	// configuration the way the node expects it: base58 of the same seed.
+	mnemonic, err := newMnemonic()
 	if err != nil {
 		return "", err
 	}
 
-	if err := os.WriteFile(nodeSeedPath(index), []byte(seed+"\n"), 0o600); err != nil {
+	if err := os.WriteFile(nodeSeedPath(index), []byte(mnemonic+"\n"), 0o600); err != nil {
 		return "", fmt.Errorf("write the seed: %w", err)
 	}
 
-	conf, err := configureNode(sample, dir, seed, index)
+	conf, err := configureNode(sample, dir, base58Encode([]byte(mnemonic)), index)
 	if err != nil {
 		return "", err
 	}
@@ -392,4 +383,18 @@ func configureNode(conf, dir, seed string, index int) (string, error) {
 	}
 
 	return strings.Join(out, "\n"), nil
+}
+
+// javaArgs is the command line the node runs with: the JVM options its own
+// docker/entrypoint.sh uses (RocksDB reaches into sun.nio.ch, which Java 17+
+// only allows when the package is opened) and the configuration file, which the
+// node takes as its only argument.
+func javaArgs(jarPath, confPath string) []string {
+	return []string{
+		"-XX:+ExitOnOutOfMemoryError",
+		"--add-opens=java.base/java.util.concurrent.atomic=ALL-UNNAMED",
+		"--add-opens=java.base/sun.nio.ch=ALL-UNNAMED",
+		"-jar", jarPath,
+		confPath,
+	}
 }

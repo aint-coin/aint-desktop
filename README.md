@@ -23,15 +23,22 @@ Start/Stop button. Every node runs in its own directory next to the application
 — `node1`, `node2`, `node3` in the directory Aint Desktop was started from —
 created on the node's first start with:
 
-* `seedN.txt` and `aintN.conf`: a base58 seed of 64 random bytes (the same value
-  goes into the wallet section of the configuration) and a copy of the downloaded
-  `aint.conf` with its own data directory, its own peer port (7331, 7332, 7333)
-  and, on nodes 2 and 3, the REST API switched off — only node 1 serves it;
+* `seedN.txt` and `aintN.conf`: a 15 word BIP39 seed (160 random bits plus the
+  BIP39 checksum, all words from the standard English wordlist) and a copy of the
+  downloaded `aint.conf` with the base58 form of that seed in its wallet section
+  (which is how the node stores seeds), its own data directory, its own peer port
+  (7331, 7332, 7333) and, on nodes 2 and 3, the REST API switched off — only
+  node 1 serves it;
 * `nodeN.log`, the node's output, and the node's own data.
 
-Nodes are started with `java -jar aint-all.jar nodeN/aintN.conf` and stopped with
-SIGTERM, so they can close their database. The running state is kept in memory:
-after restarting Aint Desktop the window shows the nodes as stopped.
+Nodes are started with `java -XX:+ExitOnOutOfMemoryError
+--add-opens=java.base/java.util.concurrent.atomic=ALL-UNNAMED
+--add-opens=java.base/sun.nio.ch=ALL-UNNAMED -jar aint-all.jar nodeN/aintN.conf`
+(the JVM options are the ones the node's own `docker/entrypoint.sh` uses; without
+them its RocksDB layer fails with `module java.base does not export sun.nio.ch`)
+and stopped with SIGTERM, so they can close their database. The running state is
+kept in memory: after restarting Aint Desktop the window shows the nodes as
+stopped.
 
 ## Layout
 
