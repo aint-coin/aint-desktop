@@ -1,10 +1,10 @@
 [Desktop Entry]
 Type=Application
-Name=AINT Desktop
-GenericName=AINT desktop application
-Comment=Desktop application for AINT
+Name=Aint Desktop
+GenericName=Aint desktop application
+Comment=Desktop application for Aint
 Exec=/usr/bin/aint-desktop
 Icon=aint-desktop
 Terminal=false
 Categories=Network;Finance;
-Keywords=AINT;crypto;miner;desktop;
+Keywords=Aint;crypto;miner;desktop;

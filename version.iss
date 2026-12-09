@@ -1,5 +1,5 @@
 ; ============================================================================
-;  AINT Desktop version — THE single source of truth.
+;  Aint Desktop version — THE single source of truth.
 ;
 ;  Bump the version here and only here; all build/packaging tooling reads it:
 ;    * installer.iss   (Inno Setup, via #include)

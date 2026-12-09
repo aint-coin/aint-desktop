@@ -2,6 +2,8 @@ package aint
 
 import (
 	"log"
+	"runtime"
+	"sync/atomic"
 
 	webview "github.com/webview/webview_go"
 )
@@ -13,18 +15,50 @@ const (
 	windowHeight = 720
 )
 
-// launchWindow opens the AINT Desktop interface in a native web view window.
-// It blocks until the window is closed, so callers should run it in its own
-// goroutine; closing the window leaves the application running in the system
-// tray.
+// windowRequests asks the window manager to open a window. The buffer holds a
+// single pending open request; windowOpen guarantees there is never more than
+// one at a time.
+var windowRequests = make(chan struct{}, 1)
+
+// windowOpen reports whether a web view window is currently open. Only one
+// window is shown at a time, so further open requests are ignored.
+var windowOpen atomic.Bool
+
+// runWindowManager owns the native web view for the lifetime of the app.
 //
-// When useWebView is false (the --browser flag) the same URL is opened in the
-// system's default browser instead, which is useful on machines without a
-// WebKitGTK (Linux) or WebView2 (Windows) runtime.
+// Every GTK/WebKit call is made from this single OS thread: GTK requires that
+// all calls come from the thread that initialised it, and a goroutine may
+// otherwise migrate between OS threads between cgo calls, which aborts the
+// process at random. Each request opens a window that runs until the user
+// closes it; the next request reuses the same thread.
+func runWindowManager() {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+
+	for range windowRequests {
+		showWindow()
+		windowOpen.Store(false)
+	}
+}
+
+// showWindow creates the web view window and blocks until it is closed. It must
+// only be called from runWindowManager's goroutine.
+func showWindow() {
+	w := webview.New(false)
+	defer w.Destroy()
+	w.SetTitle(appName)
+	w.SetSize(windowWidth, windowHeight, webview.HintNone)
+	w.Navigate(serverURL)
+	w.Run()
+}
+
+// launchWindow opens the Aint Desktop interface. With useWebView it asks the
+// window manager goroutine for a native web view window; otherwise the same URL
+// is opened in the system's default browser, which is useful on machines
+// without a WebKitGTK (Linux) or WebView2 (Windows) runtime.
 //
-// On Linux, WebKitGTK's JavaScriptCore replaces the handler for SIGUSR1 (the
-// "Overriding existing handler for signal 10" message on startup); the Go
-// runtime uses SIGURG for preemption, so the two do not conflict.
+// It does not block: closing the window leaves the application running in the
+// system tray, and further calls reopen it.
 func launchWindow(useWebView bool) {
 	if !useWebView {
 		if err := openBrowser(serverURL); err != nil {
@@ -33,10 +67,8 @@ func launchWindow(useWebView bool) {
 		return
 	}
 
-	w := webview.New(false)
-	defer w.Destroy()
-	w.SetTitle(appName)
-	w.SetSize(windowWidth, windowHeight, webview.HintNone)
-	w.Navigate(serverURL)
-	w.Run()
+	if !windowOpen.CompareAndSwap(false, true) {
+		return
+	}
+	windowRequests <- struct{}{}
 }

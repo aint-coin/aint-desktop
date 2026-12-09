@@ -1,7 +1,7 @@
 #!/bin/sh
 set -e
 
-# Refresh the desktop menu database and icon cache so the AINT Desktop menu
+# Refresh the desktop menu database and icon cache so the Aint Desktop menu
 # entry and icon show up immediately after installation.
 if command -v update-desktop-database >/dev/null 2>&1; then
     update-desktop-database -q /usr/share/applications || true

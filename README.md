@@ -1,6 +1,6 @@
 # aint-desktop
 
-Desktop application for AINT.
+Desktop application for Aint.
 
 A small Go application that combines:
 
@@ -26,7 +26,7 @@ A small Go application that combines:
 ├── tools/rendericons/          rasterizes the SVG icon for the icon theme
 ├── .github/workflows/          build/release workflow
 ├── build-deb.sh                builds dist/aint-desktop_<version>_amd64.deb
-├── build-dmg.sh                builds dist/AINT-Desktop-<version>.dmg
+├── build-dmg.sh                builds dist/Aint-Desktop-<version>.dmg
 ├── build.ps1                   builds the Windows binary
 ├── installer.iss               Inno Setup installer for Windows
 ├── version.iss                 single source of truth for the version
@@ -65,7 +65,7 @@ Bump the version in `version.iss`, then push to the `release` branch (or run the
 
 * `dist/aint-desktop_<version>_amd64.deb`
 * `dist/aint-desktop-setup-<version>.exe`
-* `dist/AINT-Desktop-<version>.dmg`
+* `dist/Aint-Desktop-<version>.dmg`
 
 and publishes them as a GitHub Release tagged `v<version>`. Pushes to `main`
 build the same artifacts without creating a release.

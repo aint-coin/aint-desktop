@@ -1,16 +1,16 @@
 #!/bin/sh
-# Build a macOS .app bundle and a .dmg disk image for AINT Desktop.
+# Build a macOS .app bundle and a .dmg disk image for Aint Desktop.
 #
-# Requires: an AINT Desktop binary at bin/aint-desktop (native or universal)
+# Requires: an Aint Desktop binary at bin/aint-desktop (native or universal)
 # and macOS (hdiutil).
 #
 # Usage:    ./build-dmg.sh
-# Output:   dist/AINT-Desktop-<version>.dmg (contains AINT Desktop.app and an
+# Output:   dist/Aint-Desktop-<version>.dmg (contains Aint Desktop.app and an
 #           /Applications link)
 set -eu
 
 ROOT="$(cd "$(dirname "$0")" && pwd)"
-APP_NAME="AINT Desktop"
+APP_NAME="Aint Desktop"
 VERSION="$(sed -n 's/^#define MyAppVersion "\([^"]*\)".*/\1/p' "$ROOT/version.iss" | head -n1)"
 
 if [ -z "$VERSION" ]; then
@@ -30,7 +30,7 @@ CONTENTS="$APP_DIR/Contents"
 MACOS_DIR="$CONTENTS/MacOS"
 RESOURCES="$CONTENTS/Resources"
 OUT_DIR="$ROOT/dist"
-DMG="$OUT_DIR/AINT-Desktop-${VERSION}.dmg"
+DMG="$OUT_DIR/Aint-Desktop-${VERSION}.dmg"
 
 rm -rf "$STAGE"
 mkdir -p "$MACOS_DIR" "$RESOURCES"
@@ -39,7 +39,7 @@ mkdir -p "$MACOS_DIR" "$RESOURCES"
 install -m 0755 "$BINARY" "$MACOS_DIR/aint-desktop"
 cp -R "$ROOT/assets" "$RESOURCES/assets"
 
-# 2. Info.plist — LSUIElement hides the Dock icon (AINT Desktop is a menu-bar
+# 2. Info.plist — LSUIElement hides the Dock icon (Aint Desktop is a menu-bar
 #    app that opens a web view window on demand).
 cat > "$CONTENTS/Info.plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>

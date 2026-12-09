@@ -1,5 +1,5 @@
 ; ============================================================================
-;  AINT Desktop Windows installer
+;  Aint Desktop Windows installer
 ;  ----------------------------------------------------------------------------
 ;  Requires Inno Setup 6+ (https://jrsoftware.org/isinfo.php)
 ;
@@ -9,13 +9,13 @@
 ;  (ISCC.exe installer.iss) -> dist\aint-desktop-setup-<version>.exe.
 ;
 ;  Layout after install:
-;      C:\Program Files\AINT Desktop\
+;      C:\Program Files\Aint Desktop\
 ;          aint-desktop.exe
 ;          assets\...                         (tray icon)
 ; ============================================================================
 
-#define MyAppName "AINT Desktop"
-#define MyAppPublisher "AINT"
+#define MyAppName "Aint Desktop"
+#define MyAppPublisher "Aint"
 #define MyAppExeName "aint-desktop.exe"
 
 ; App version lives in version.iss (single source of truth for all targets).
@@ -28,8 +28,8 @@ AppId={{8D3B2C41-7A5E-4F06-9C1D-2E6A4B8F0D73}
 AppName={#MyAppName}
 AppVersion={#MyAppVersion}
 AppPublisher={#MyAppPublisher}
-DefaultDirName={autopf}\AINT Desktop
-DefaultGroupName=AINT Desktop
+DefaultDirName={autopf}\Aint Desktop
+DefaultGroupName=Aint Desktop
 DisableProgramGroupPage=yes
 UninstallDisplayName={#MyAppName}
 UninstallDisplayIcon={app}\assets\trayicon.ico
@@ -72,6 +72,6 @@ Name: "{group}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; IconFilename: "
 Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; IconFilename: "{app}\assets\trayicon.ico"; Comment: "Launch {#MyAppName}"; Tasks: desktopicon
 
 [Run]
-; Optionally launch AINT Desktop when the installer finishes.
+; Optionally launch Aint Desktop when the installer finishes.
 ; "nowait" is required: it is a system-tray app that keeps running until quit.
 Filename: "{app}\{#MyAppExeName}"; Description: "Launch {#MyAppName} now"; Flags: nowait postinstall skipifsilent

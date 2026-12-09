@@ -10,7 +10,7 @@ import (
 	macaron "gopkg.in/macaron.v1"
 )
 
-// serverAddr is the address the local AINT Desktop backend listens on. The web
+// serverAddr is the address the local Aint Desktop backend listens on. The web
 // view (or the system browser, with --browser) loads serverURL.
 const (
 	serverAddr = "127.0.0.1:4321"
@@ -30,7 +30,7 @@ func routes(m *macaron.Macaron) {
 	m.Get("/", helloView)
 }
 
-// Start runs the AINT Desktop backend and shows the system tray icon. It blocks
+// Start runs the Aint Desktop backend and shows the system tray icon. It blocks
 // until the tray is quit, then shuts the server down and returns.
 func Start(trayIcon TrayIcon, useWebView bool) {
 	routes(m)
@@ -51,10 +51,15 @@ func Start(trayIcon TrayIcon, useWebView bool) {
 			}
 		}()
 
-		// The web view blocks until its window is closed and is run next to the
-		// tray icon (which owns the main goroutine), so closing the window
-		// leaves the application running in the system tray.
-		go launchWindow(useWebView)
+		// The window manager owns the native web view for the lifetime of the
+		// app, so windows can be closed and reopened from the tray.
+		if useWebView {
+			go runWindowManager()
+		}
+
+		// Open the window on startup. Closing it leaves the app running in the
+		// system tray.
+		launchWindow(useWebView)
 	}
 
 	runTray(trayIcon, useWebView, func() {

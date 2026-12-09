@@ -1,4 +1,4 @@
-// Command rendericons rasterizes the AINT Desktop SVG logo into PNGs at
+// Command rendericons rasterizes the Aint Desktop SVG logo into PNGs at
 // several sizes so the icon can be installed into the hicolor icon theme and
 // the pixmaps directory (both are used by desktop menus such as Cinnamon's).
 //

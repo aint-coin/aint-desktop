@@ -17,7 +17,7 @@ var trayIconPNG []byte
 var trayIconICO []byte
 
 func main() {
-	browser := flag.Bool("browser", false, "open the AINT Desktop interface in the default web browser instead of the native web view")
+	browser := flag.Bool("browser", false, "open the Aint Desktop interface in the default web browser instead of the native web view")
 	flag.Parse()
 
 	aint.Start(aint.TrayIcon{

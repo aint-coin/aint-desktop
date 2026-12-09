@@ -1,4 +1,4 @@
-# AINT Desktop build/development Makefile.
+# Aint Desktop build/development Makefile.
 #
 # The interface opens in a native web view (webview/webview_go), which links
 # through cgo to the platform's web engine:

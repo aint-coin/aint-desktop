@@ -1,5 +1,5 @@
 #!/bin/sh
-# Build a .deb package for AINT Desktop (Debian / Ubuntu / Linux Mint).
+# Build a .deb package for Aint Desktop (Debian / Ubuntu / Linux Mint).
 #
 # Requires: go with cgo plus the GTK 3 and WebKitGTK 4.1 development headers,
 # and dpkg-deb:

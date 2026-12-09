@@ -16,7 +16,7 @@ import (
 
 // appName is the user-facing name of the application, used by the tray icon and
 // the native web view window.
-const appName = "AINT Desktop"
+const appName = "Aint Desktop"
 
 // TrayIcon holds the icon assets used for the system tray icon.
 type TrayIcon struct {
@@ -45,7 +45,7 @@ func (t TrayIcon) bytes() ([]byte, error) {
 	}
 }
 
-// runTray shows the AINT Desktop tray icon and blocks until the tray is quit.
+// runTray shows the Aint Desktop tray icon and blocks until the tray is quit.
 // onShutdown is called after the tray icon has been removed so the rest of
 // the application can shut down cleanly.
 func runTray(icon TrayIcon, useWebView bool, onShutdown func()) {
@@ -60,7 +60,7 @@ func runTray(icon TrayIcon, useWebView bool, onShutdown func()) {
 		systray.SetTooltip(appName + " is running")
 
 		systray.SetOnTapped(func() {
-			go launchWindow(useWebView)
+			launchWindow(useWebView)
 		})
 
 		mOpen := systray.AddMenuItem("Open "+appName, "Open the "+appName+" window")
@@ -69,7 +69,7 @@ func runTray(icon TrayIcon, useWebView bool, onShutdown func()) {
 			for {
 				select {
 				case <-mOpen.ClickedCh:
-					go launchWindow(useWebView)
+					launchWindow(useWebView)
 				}
 			}
 		}()

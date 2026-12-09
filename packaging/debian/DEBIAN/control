@@ -3,10 +3,10 @@ Version: @VERSION@
 Section: net
 Priority: optional
 Architecture: amd64
-Maintainer: AINT <support@aint-coin.org>
+Maintainer: Aint <support@aint-coin.org>
 Homepage: https://github.com/aint-coin/aint-desktop
 Depends: libc6, hicolor-icon-theme, libgtk-3-0, libwebkit2gtk-4.1-0
-Description: Desktop application for AINT
- AINT Desktop runs a local Macaron web server and shows its interface in a
+Description: Desktop application for Aint
+ Aint Desktop runs a local Macaron web server and shows its interface in a
  native web view window. It lives in the system tray, so the application keeps
  running while its windows are closed.
