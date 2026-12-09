@@ -1,1 +1,7 @@
-aint-desktop
+/aint-desktop
+/bin/
+/build/
+/dist/
+/installer/
+*.deb
+*.dmg

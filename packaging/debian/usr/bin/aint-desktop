@@ -1,0 +1,11 @@
+#!/bin/sh
+# AINT Desktop launcher.
+#
+# The application is installed under /opt/aint-desktop; this wrapper only
+# forwards the command line so it can be started from desktop menus and the
+# terminal.
+set -e
+
+APP_DIR="/opt/aint-desktop"
+
+exec "$APP_DIR/aint-desktop" "$@"

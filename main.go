@@ -1,27 +1,28 @@
 package main
 
 import (
-	"fyne.io/fyne/v2"
-	"fyne.io/fyne/v2/app"
-	"fyne.io/fyne/v2/driver/desktop"
-	"fyne.io/fyne/v2/widget"
+	_ "embed"
+	"flag"
+
+	"aint-desktop/aint"
 )
 
+//go:embed assets/trayicon.svg
+var trayIconSVG []byte
+
+//go:embed assets/trayicon.png
+var trayIconPNG []byte
+
+//go:embed assets/trayicon.ico
+var trayIconICO []byte
+
 func main() {
-	a := app.New()
-	w := a.NewWindow("SysTray")
+	browser := flag.Bool("browser", false, "open the AINT Desktop interface in the default web browser instead of the native web view")
+	flag.Parse()
 
-	if desk, ok := a.(desktop.App); ok {
-		m := fyne.NewMenu("MyApp",
-			fyne.NewMenuItem("Show", func() {
-				w.Show()
-			}))
-		desk.SetSystemTrayMenu(m)
-	}
-
-	w.SetContent(widget.NewLabel("Fyne System Tray"))
-	w.SetCloseIntercept(func() {
-		w.Hide()
-	})
-	w.ShowAndRun()
+	aint.Start(aint.TrayIcon{
+		SVG: trayIconSVG,
+		PNG: trayIconPNG,
+		ICO: trayIconICO,
+	}, !*browser)
 }

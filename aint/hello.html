@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AINT Desktop</title>
+  <style>
+    :root {
+      color-scheme: dark;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at 20% 20%, #1f2a44 0%, #0b0f1a 60%);
+      color: #e8ecf8;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Ubuntu, sans-serif;
+    }
+
+    main {
+      max-width: 40rem;
+      padding: 2.5rem 2rem;
+      text-align: center;
+    }
+
+    h1 {
+      margin: 0 0 1rem;
+      font-size: 2.75rem;
+      letter-spacing: -0.02em;
+    }
+
+    p {
+      margin: 0.5rem 0;
+      line-height: 1.6;
+      color: #a9b4cc;
+    }
+
+    code {
+      padding: 0.15rem 0.4rem;
+      border-radius: 0.35rem;
+      background: rgba(255, 255, 255, 0.08);
+      font-size: 0.95em;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Hello, AINT!</h1>
+    <p>This page is served by the <strong>Macaron</strong> backend and rendered inside a native web view.</p>
+    <p>Backend: <code>http://127.0.0.1:4321</code></p>
+  </main>
+</body>
+</html>

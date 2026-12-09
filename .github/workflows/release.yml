@@ -1,0 +1,171 @@
+# Builds the Debian package (.deb), the Windows installer (.exe), and the macOS
+# disk image (.dmg). Every push builds the artifacts; pushing to the `release`
+# branch (or a manual run) also publishes them as a GitHub Release.
+#
+# The release tag/name come from the version in `version.iss` (single source
+# of truth), e.g. version "0.1.0" -> tag "v0.1.0" and assets:
+#   dist/aint-desktop_0.1.0_amd64.deb
+#   dist/aint-desktop-setup-0.1.0.exe
+#   dist/AINT-Desktop-0.1.0.dmg
+name: Release
+
+on:
+  push:
+    branches:
+      - main
+      - release
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+jobs:
+  # ---------------------------------------------------------------------------
+  # Debian / Ubuntu / Linux Mint package
+  # ---------------------------------------------------------------------------
+  build-deb:
+    name: Build .deb
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential libgtk-3-dev libwebkit2gtk-4.1-dev
+
+      - name: Build .deb
+        run: make build-deb
+
+      - name: Upload .deb artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: deb
+          path: dist/*.deb
+          if-no-files-found: error
+
+  # ---------------------------------------------------------------------------
+  # Windows installer (Inno Setup)
+  # ---------------------------------------------------------------------------
+  build-exe:
+    name: Build .exe
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Install MinGW-w64 gcc and Inno Setup
+        shell: pwsh
+        run: choco install mingw innosetup -y --no-progress
+
+      - name: Build Windows binary
+        shell: pwsh
+        run: .\build.ps1
+
+      - name: Compile installer
+        shell: pwsh
+        run: ISCC.exe installer.iss
+
+      - name: Upload .exe artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: exe
+          path: dist/*.exe
+          if-no-files-found: error
+
+  # ---------------------------------------------------------------------------
+  # macOS disk image (.dmg)
+  # ---------------------------------------------------------------------------
+  build-macos:
+    name: Build .dmg
+    runs-on: macos-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Build universal binary (arm64 + amd64)
+        run: |
+          mkdir -p bin
+          # Native arm64 build (the macOS runner is Apple Silicon).
+          CGO_ENABLED=1 GOOS=darwin GOARCH=arm64 go build -trimpath -ldflags "-s -w" -o bin/aint-desktop-arm64 .
+          # Cross-compile the amd64 slice; Xcode's SDK is universal, so cgo
+          # (the Objective-C web view) builds for both architectures.
+          CGO_ENABLED=1 GOOS=darwin GOARCH=amd64 go build -trimpath -ldflags "-s -w" -o bin/aint-desktop-amd64 .
+          lipo -create bin/aint-desktop-arm64 bin/aint-desktop-amd64 -output bin/aint-desktop
+          rm -f bin/aint-desktop-arm64 bin/aint-desktop-amd64
+
+      - name: Package .app and .dmg
+        run: ./build-dmg.sh
+
+      - name: Upload .dmg artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: dmg
+          path: dist/*.dmg
+          if-no-files-found: error
+
+  # ---------------------------------------------------------------------------
+  # Publish a GitHub Release with all artifacts. Only the `release` branch (and
+  # manual runs) publishes, so ordinary pushes to main just build artifacts.
+  # ---------------------------------------------------------------------------
+  release:
+    name: Publish GitHub Release
+    needs: [build-deb, build-exe, build-macos]
+    if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/release'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Read version from version.iss
+        id: version
+        run: |
+          VERSION="$(sed -n 's/^#define MyAppVersion "\([^"]*\)".*/\1/p' version.iss | head -n1)"
+          if [ -z "$VERSION" ]; then
+            echo "::error::could not read MyAppVersion from version.iss"
+            exit 1
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Download artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION="${{ steps.version.outputs.version }}"
+          TAG="v${VERSION}"
+
+          # Idempotent: drop any previous release/tag with the same name, so
+          # re-pushing the release branch with an unchanged version still works.
+          gh release delete "$TAG" --yes --cleanup-tag 2>/dev/null || true
+
+          gh release create "$TAG" \
+            artifacts/deb/*.deb \
+            artifacts/exe/*.exe \
+            artifacts/dmg/*.dmg \
+            --title "AINT Desktop ${VERSION}" \
+            --target "$GITHUB_SHA" \
+            --generate-notes
