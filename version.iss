@@ -8,4 +8,4 @@
 ;    * the Debian package (Version field, filled in by build-deb.sh)
 ;    * the release workflow (GitHub release tag/name)
 ; ============================================================================
-#define MyAppVersion "0.1.0"
+#define MyAppVersion "0.1.1"
