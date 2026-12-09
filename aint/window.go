@@ -56,16 +56,18 @@ func showWindow(icon Icon) {
 // setWindowIcon hands the application icon to the native window, so window
 // managers and taskbars show it in the window list (the taskbar button on
 // Windows, the window list on Linux) and, where the platform draws one, in the
-// window title bar. macOS keeps its Dock icon in the application bundle, so
-// windowBytes returns nothing there and the window is left alone.
+// window title bar. The icon is provided at several sizes so that panels draw
+// the exact size they need instead of scaling one image. macOS keeps its Dock
+// icon in the application bundle, so windowIcons returns nothing there and the
+// window is left alone.
 func setWindowIcon(w webview.WebView, icon Icon) {
-	data, err := icon.windowBytes()
+	images, err := icon.windowIcons()
 	if err != nil {
 		log.Printf("window icon: %v", err)
 		return
 	}
 
-	w.SetIcon(data)
+	w.SetIcon(images...)
 }
 
 // launchWindow opens the Aint Desktop interface. With useWebView it asks the

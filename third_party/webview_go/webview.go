@@ -88,11 +88,13 @@ type WebView interface {
 
 	// SetIcon sets the icon of the native window, which window managers and
 	// taskbars show in the window list and, where the platform draws one, in the
-	// window title bar. data must be a PNG image with the GTK backend and an ICO
-	// resource with the Win32 backend; the Cocoa backend ignores it because
-	// macOS takes its application icon from the bundle. Must be called from the
-	// UI thread.
-	SetIcon(data []byte)
+	// window title bar. images holds the same icon at several pixel sizes: the
+	// GTK backend expects PNG images and hands them to gtk_window_set_icon_list,
+	// so a panel draws the exact size it needs instead of scaling one image,
+	// while the Win32 backend expects a single ICO resource, which already holds
+	// every size. The Cocoa backend ignores it because macOS takes its application
+	// icon from the bundle. Must be called from the UI thread.
+	SetIcon(images ...[]byte)
 
 	// SetSize updates native window size. See Hint constants.
 	SetSize(w int, h int, hint Hint)

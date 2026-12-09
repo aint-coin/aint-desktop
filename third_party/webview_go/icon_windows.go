@@ -41,23 +41,31 @@ var windowIconTargets = []struct {
 	{slot: iconBig, size: 32},
 }
 
-// setIcon applies the images of an ICO resource as the window icon.
-func setIcon(window unsafe.Pointer, data []byte) {
-	if window == nil || len(data) == 0 {
+// setIcons applies the images of an ICO resource as the window icon. The Win32
+// backend expects a single ICO resource, which already holds every size Windows
+// asks for; further entries would simply replace it.
+func setIcons(window unsafe.Pointer, images [][]byte) {
+	if window == nil {
 		return
 	}
 
-	images, err := parseICO(data)
-	if err != nil {
-		return
-	}
-
-	for _, target := range windowIconTargets {
-		image, ok := iconImageFor(images, target.size)
-		if !ok {
+	for _, data := range images {
+		if len(data) == 0 {
 			continue
 		}
-		C.set_window_icon(window, unsafe.Pointer(&image.data[0]),
-			C.DWORD(len(image.data)), C.int(image.size), C.int(target.slot))
+
+		icoImages, err := parseICO(data)
+		if err != nil {
+			continue
+		}
+
+		for _, target := range windowIconTargets {
+			image, ok := iconImageFor(icoImages, target.size)
+			if !ok {
+				continue
+			}
+			C.set_window_icon(window, unsafe.Pointer(&image.data[0]),
+				C.DWORD(len(image.data)), C.int(image.size), C.int(target.slot))
+		}
 	}
 }

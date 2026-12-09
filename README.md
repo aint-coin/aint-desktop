@@ -70,14 +70,21 @@ screen:
 * the icon the Linux launcher and the `.deb` install for desktop menus.
 
 `aint/window.go` hands the icon to every window it opens through
-`webview.SetIcon` (added by the patch in `third_party/webview_go/`): a PNG
-rendered from the SVG on Linux, where GTK exports it as `_NET_WM_ICON` via
-`gtk_window_set_icon`, and the ICO resource on Windows, where the images are
-applied with `WM_SETICON` (small = title bar, big = taskbar and Alt+Tab). The
-Windows binary is built without an icon resource of its own, so setting the icon
-at runtime is what gives the window its icon when it is started from a terminal.
-macOS draws no per-window icon: the Dock and menu-bar icon comes from the
-application bundle built by `build-dmg.sh`.
+`webview.SetIcon` (added by the patch in `third_party/webview_go/`). On Linux it
+passes the SVG rasterized at the sizes of the icon theme (16-256px), which GTK
+exports as `_NET_WM_ICON` so that panels, taskbars and title bars draw the exact
+size they need instead of scaling a single image — with only a large image, the
+Cinnamon window list scaled it down and looked blurry. Those images also keep a
+margin of 5% per side, because the artwork is a full-bleed disc while theme icons
+are padded (Mint-Y fills 30 of its 32px); without it the window-list entry looked
+about 10% bigger than the icons next to it.
+
+On Windows the ICO resource is used, whose images are applied with `WM_SETICON`
+(small = title bar, big = taskbar and Alt+Tab); the Windows binary is built
+without an icon resource of its own, so setting the icon at runtime is what gives
+the window its icon when it is started from a terminal. macOS draws no
+per-window icon: the Dock and menu-bar icon comes from the application bundle
+built by `build-dmg.sh`.
 
 When the artwork changes, regenerate the derived files:
 

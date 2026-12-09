@@ -19,10 +19,22 @@ const appName = "Aint Desktop"
 // Linux; panels scale it down to their own size.
 const trayIconSize = 64
 
-// windowIconSize is the edge length, in pixels, of the icon handed to the native
-// window. It is rendered large so high-DPI taskbars and title bars stay sharp;
-// the window manager scales it down to whatever the panel and title bar use.
-const windowIconSize = 256
+// windowIconSizes are the edge lengths handed to the native window. The window
+// manager, panel or taskbar picks the size it draws instead of scaling a single
+// image, which is what keeps the window-list icon sharp; they match the sizes
+// installed into the icon theme.
+var windowIconSizes = []int{16, 24, 32, 48, 64, 128, 256}
+
+// windowIconInset is the transparent margin, in pixels, that a size x size
+// window icon keeps around the artwork.
+//
+// Panels draw window icons and theme icons in the same box, and theme icons keep
+// a margin: Mint-Y's 24px icons, the ones next to the Aint window on Cinnamon,
+// fill 22px. This artwork is a full-bleed disc, so without the same margin the
+// window-list entry looks about 10% bigger than its neighbours.
+func windowIconInset(size int) int {
+	return size / 20
+}
 
 // Icon holds the icon assets of the application. The same artwork is used for
 // the system tray icon and for the native window icon, which window managers and
@@ -54,19 +66,24 @@ func (i Icon) bytes() ([]byte, error) {
 	}
 }
 
-// windowBytes returns the icon bytes that the native window of the current
-// operating system expects: a PNG image for the GTK backend, an ICO resource for
-// the Win32 backend and nothing on macOS, which has no per-window icon.
-func (i Icon) windowBytes() ([]byte, error) {
+// windowIcons returns the icon images that the native window of the current
+// operating system expects: PNG images at windowIconSizes for the GTK backend,
+// the ICO resource for the Win32 backend (it already holds every size) and
+// nothing on macOS, which has no per-window icon.
+func (i Icon) windowIcons() ([][]byte, error) {
 	switch runtime.GOOS {
 	case "windows":
-		return i.ICO, nil
+		return [][]byte{i.ICO}, nil
 	case "linux":
-		data, err := renderSVGIcon(i.SVG, windowIconSize)
-		if err != nil {
-			return nil, fmt.Errorf("render Linux window icon: %w", err)
+		images := make([][]byte, 0, len(windowIconSizes))
+		for _, size := range windowIconSizes {
+			data, err := renderWindowIcon(i.SVG, size)
+			if err != nil {
+				return nil, fmt.Errorf("render %dpx Linux window icon: %w", size, err)
+			}
+			images = append(images, data)
 		}
-		return data, nil
+		return images, nil
 	default:
 		// macOS keeps its icon in the application bundle; windows have none.
 		return nil, nil
@@ -118,6 +135,13 @@ func runTray(icon Icon, useWebView bool, onShutdown func()) {
 // renderSVGIcon rasterizes the SVG icon into a size x size PNG.
 func renderSVGIcon(svg []byte, size int) ([]byte, error) {
 	return svgicon.RenderPNG(svg, size)
+}
+
+// renderWindowIcon rasterizes the window icon: the SVG at size x size pixels,
+// inset by the margin that keeps it in line with the theme icons drawn next to
+// it.
+func renderWindowIcon(svg []byte, size int) ([]byte, error) {
+	return svgicon.RenderInsetPNG(svg, size, windowIconInset(size))
 }
 
 // openBrowser opens the given URL in the system's default web browser.

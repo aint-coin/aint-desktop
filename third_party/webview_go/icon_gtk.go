@@ -7,14 +7,12 @@ package webview
 
 #include <gtk/gtk.h>
 
-// set_window_icon decodes the PNG image in data and makes it the icon of the
-// GTK window. GTK exports it as the _NET_WM_ICON window property, which window
-// managers and taskbars use for the window list entry, the Alt+Tab switcher and
-// (where the platform draws one) the window title bar.
-static void set_window_icon(void *window, const void *data, size_t len) {
+// load_pixbuf decodes the PNG image in data, returning NULL if it is not a
+// valid image. The caller owns the reference.
+static GdkPixbuf *load_pixbuf(const void *data, size_t len) {
   GdkPixbufLoader *loader = gdk_pixbuf_loader_new();
   if (loader == NULL) {
-    return;
+    return NULL;
   }
 
   GError *err = NULL;
@@ -25,16 +23,40 @@ static void set_window_icon(void *window, const void *data, size_t len) {
   if (err != NULL) {
     g_error_free(err);
   }
+
+  GdkPixbuf *pixbuf = NULL;
   if (ok) {
-    // The loader owns the pixbuf; gtk_window_set_icon() takes its own
-    // reference, so it stays valid after the loader is freed.
-    GdkPixbuf *pixbuf = gdk_pixbuf_loader_get_pixbuf(loader);
+    pixbuf = gdk_pixbuf_loader_get_pixbuf(loader);
     if (pixbuf != NULL) {
-      gtk_window_set_icon(GTK_WINDOW(window), pixbuf);
+      // The loader owns the pixbuf; keep it alive past the unref below.
+      g_object_ref(pixbuf);
     }
   }
 
   g_object_unref(loader);
+  return pixbuf;
+}
+
+// add_icon appends pixbuf to list, releasing the pixbuf at the end of
+// apply_icon_list.
+static GList *add_icon(GList *list, GdkPixbuf *pixbuf) {
+  if (pixbuf == NULL) {
+    return list;
+  }
+  return g_list_append(list, pixbuf);
+}
+
+// apply_icon_list makes list the icon of the GTK window. GTK exports the icons
+// as the _NET_WM_ICON window property, which window managers and taskbars use
+// for the window list entry, the Alt+Tab switcher and (where the platform draws
+// one) the window title bar; with several sizes they pick the one they draw
+// instead of scaling a single image.
+static void apply_icon_list(void *window, GList *list) {
+  if (list == NULL) {
+    return;
+  }
+  gtk_window_set_icon_list(GTK_WINDOW(window), list);
+  g_list_free_full(list, g_object_unref);
 }
 */
 import "C"
@@ -44,12 +66,21 @@ import (
 	"unsafe"
 )
 
-// setIcon applies a PNG image as the window icon.
-func setIcon(window unsafe.Pointer, data []byte) {
-	if window == nil || len(data) == 0 {
+// setIcons applies PNG images of several sizes as the window icon.
+func setIcons(window unsafe.Pointer, images [][]byte) {
+	if window == nil {
 		return
 	}
 
-	C.set_window_icon(window, unsafe.Pointer(&data[0]), C.size_t(len(data)))
-	runtime.KeepAlive(data)
+	var list *C.GList
+	for _, image := range images {
+		if len(image) == 0 {
+			continue
+		}
+		pixbuf := C.load_pixbuf(unsafe.Pointer(&image[0]), C.size_t(len(image)))
+		list = C.add_icon(list, pixbuf)
+		runtime.KeepAlive(image)
+	}
+
+	C.apply_icon_list(window, list)
 }

@@ -87,3 +87,76 @@ func TestRenderInvalidSize(t *testing.T) {
 		t.Fatal("expected an error for a non-positive size")
 	}
 }
+
+// TestRenderInset checks that the artwork is scaled into the inset rectangle and
+// leaves the margin transparent, which is what keeps the window icon the same
+// visual weight as the theme icons drawn next to it.
+func TestRenderInset(t *testing.T) {
+	svg, err := os.ReadFile(iconSVG)
+	if err != nil {
+		t.Fatalf("read icon SVG: %v", err)
+	}
+
+	for _, test := range []struct{ size, inset int }{
+		{size: 24, inset: 1},
+		{size: 32, inset: 1},
+		{size: 64, inset: 3},
+		{size: 256, inset: 12},
+	} {
+		img, err := RenderInset(svg, test.size, test.inset)
+		if err != nil {
+			t.Fatalf("%dpx inset %d: %v", test.size, test.inset, err)
+		}
+		if got, want := img.Bounds(), image.Rect(0, 0, test.size, test.size); got != want {
+			t.Fatalf("%dpx inset %d: bounds = %v, want %v", test.size, test.inset, got, want)
+		}
+
+		minX, minY, maxX, maxY := inkBounds(img)
+		if minX < test.inset || minY < test.inset {
+			t.Errorf("%dpx inset %d: ink starts at (%d,%d), want the margin transparent",
+				test.size, test.inset, minX, minY)
+		}
+		if maxX > test.size-1-test.inset || maxY > test.size-1-test.inset {
+			t.Errorf("%dpx inset %d: ink ends at (%d,%d), want the margin transparent",
+				test.size, test.inset, maxX, maxY)
+		}
+
+		// The disc fills the inner rectangle, so the ink must span it.
+		if got, want := maxX-minX+1, test.size-2*test.inset; got != want {
+			t.Errorf("%dpx inset %d: ink width = %d, want %d", test.size, test.inset, got, want)
+		}
+	}
+
+	for _, inset := range []int{-1, 8} {
+		if _, err := RenderInset(svg, 16, inset); err == nil {
+			t.Errorf("expected an error for inset %d on a 16px icon", inset)
+		}
+	}
+}
+
+// inkBounds returns the bounding box of the pixels that are not transparent. It
+// reports an empty box as (-1, -1, -1, -1).
+func inkBounds(img image.Image) (minX, minY, maxX, maxY int) {
+	b := img.Bounds()
+	minX, minY, maxX, maxY = b.Max.X, b.Max.Y, b.Min.X-1, b.Min.Y-1
+	for y := b.Min.Y; y < b.Max.Y; y++ {
+		for x := b.Min.X; x < b.Max.X; x++ {
+			if _, _, _, alpha := img.At(x, y).RGBA(); alpha == 0 {
+				continue
+			}
+			if x < minX {
+				minX = x
+			}
+			if y < minY {
+				minY = y
+			}
+			if x > maxX {
+				maxX = x
+			}
+			if y > maxY {
+				maxY = y
+			}
+		}
+	}
+	return minX, minY, maxX, maxY
+}

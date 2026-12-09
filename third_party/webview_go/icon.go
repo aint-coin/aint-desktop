@@ -10,17 +10,20 @@ import (
 // on Linux) and, where the platform draws one, for the window title bar and the
 // Alt+Tab switcher.
 //
-// data must be a PNG image with the GTK backend and an ICO resource with the
-// Win32 backend; the assets are embedded by the application, see assets/. The
-// Cocoa backend ignores it, because macOS windows carry no icon of their own
-// and the Dock icon comes from the application bundle.
+// images holds the icon at several pixel sizes: PNG images with the GTK backend,
+// which passes them on as a pixbuf list so each window manager picks the size it
+// draws instead of scaling one image, and a single ICO resource with the Win32
+// backend, which already contains every size. The assets are embedded by the
+// application, see assets/. The Cocoa backend ignores them, because macOS
+// windows carry no icon of their own and the Dock icon comes from the
+// application bundle.
 //
 // Like the other setters it must be called from the UI thread.
-func (w *webview) SetIcon(data []byte) {
-	if len(data) == 0 {
+func (w *webview) SetIcon(images ...[]byte) {
+	if len(images) == 0 {
 		return
 	}
-	setIcon(w.Window(), data)
+	setIcons(w.Window(), images)
 }
 
 // icoImage is one image of an ICO resource.
