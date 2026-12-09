@@ -3,8 +3,11 @@ package aint
 import (
 	"fmt"
 	"log"
+	"os"
 	"os/exec"
+	"os/signal"
 	"runtime"
+	"syscall"
 
 	"fyne.io/systray"
 
@@ -98,6 +101,15 @@ func runTray(icon Icon, useWebView bool, onShutdown func()) {
 	if err != nil {
 		log.Fatalf("prepare tray icon: %v", err)
 	}
+
+	// Quitting from a terminal (Ctrl+C or a SIGTERM) takes the same path as
+	// the tray's Quit entry, so the nodes are stopped either way.
+	signals := make(chan os.Signal, 1)
+	signal.Notify(signals, os.Interrupt, syscall.SIGTERM)
+	go func() {
+		<-signals
+		systray.Quit()
+	}()
 
 	systray.Run(func() {
 		systray.SetIcon(iconData)

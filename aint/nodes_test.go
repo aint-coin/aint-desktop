@@ -312,3 +312,109 @@ func TestMnemonic(t *testing.T) {
 		t.Error("two mnemonics came out the same")
 	}
 }
+
+// fakeJava writes a stand-in for java and returns its path. The script ignores
+// nothing when stubborn is false, and ignores SIGTERM when it is true.
+func fakeJava(t *testing.T, stubborn bool) string {
+	t.Helper()
+
+	trap := "trap 'exit 0' TERM INT"
+	if stubborn {
+		trap = "trap '' TERM INT"
+	}
+
+	path := filepath.Join(t.TempDir(), "java")
+	script := "#!/bin/sh\n" + trap + "\nwhile true; do sleep 1; done\n"
+	if err := os.WriteFile(path, []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
+// waitStopped waits until node index is reported as stopped.
+func waitStopped(t *testing.T, controller *nodesController, index int, timeout time.Duration) {
+	t.Helper()
+
+	deadline := time.Now().Add(timeout)
+	for time.Now().Before(deadline) {
+		if !controller.Status()[index-1].Running {
+			return
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	t.Fatalf("node %d is still running", index)
+}
+
+// TestStopAll checks that quitting stops every node.
+func TestStopAll(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the stand-in for java is a shell script")
+	}
+
+	workingDir := t.TempDir()
+	t.Chdir(workingDir)
+
+	previousJava := javaCommand
+	t.Cleanup(func() { javaCommand = previousJava })
+	javaCommand = fakeJava(t, false)
+
+	if err := os.WriteFile(filepath.Join(workingDir, nodeConfName), []byte(sampleNodeConf), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(workingDir, nodeJarName), []byte("jar"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	controller := &nodesController{}
+	for index := 1; index <= nodeCount; index++ {
+		if err := controller.Start(index); err != nil {
+			t.Fatalf("start node %d: %v", index, err)
+		}
+	}
+
+	controller.StopAll()
+
+	for _, status := range controller.Status() {
+		if status.Running {
+			t.Errorf("node %d is still running after StopAll", status.Index)
+		}
+		if status.Error != "" {
+			t.Errorf("node %d reported %q", status.Index, status.Error)
+		}
+	}
+}
+
+// TestStopAllKillsStubbornNode checks the fallback: a node that ignores SIGTERM
+// is killed once the grace period is over.
+func TestStopAllKillsStubbornNode(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the stand-in for java is a shell script")
+	}
+
+	workingDir := t.TempDir()
+	t.Chdir(workingDir)
+
+	previousJava := javaCommand
+	t.Cleanup(func() { javaCommand = previousJava })
+	javaCommand = fakeJava(t, true)
+
+	if err := os.WriteFile(filepath.Join(workingDir, nodeConfName), []byte(sampleNodeConf), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(workingDir, nodeJarName), []byte("jar"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	controller := &nodesController{}
+	if err := controller.Start(1); err != nil {
+		t.Fatalf("start node 1: %v", err)
+	}
+
+	// Shorten the grace period so the test does not wait a minute for the kill.
+	previousGrace := nodeStopGrace
+	t.Cleanup(func() { nodeStopGrace = previousGrace })
+	nodeStopGrace = 300 * time.Millisecond
+
+	controller.StopAll()
+	waitStopped(t, controller, 1, 5*time.Second)
+}

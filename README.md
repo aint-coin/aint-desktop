@@ -43,9 +43,11 @@ Nodes are started with `java -XX:+ExitOnOutOfMemoryError
 --add-opens=java.base/sun.nio.ch=ALL-UNNAMED -jar aint-all.jar nodeN/aintN.conf`
 (the JVM options are the ones the node's own `docker/entrypoint.sh` uses; without
 them its RocksDB layer fails with `module java.base does not export sun.nio.ch`)
-and stopped with SIGTERM, so they can close their database. The running state is
-kept in memory: after restarting Aint Desktop the window shows the nodes as
-stopped.
+and stopped with SIGTERM, so they can close their database. A node that has not
+exited a minute after being asked to stop is killed. Quitting Aint Desktop — from
+the tray, or with Ctrl+C/a SIGTERM — stops every running node first, so nothing is
+left behind. The running state is kept in memory: after restarting Aint Desktop
+the window shows the nodes as stopped.
 
 ## Layout
 

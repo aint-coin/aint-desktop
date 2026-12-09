@@ -74,6 +74,10 @@ func Start(icon Icon, logo []byte, useWebView bool) {
 	}
 
 	runTray(icon, useWebView, func() {
+		// Stop the nodes before the application goes away, so that quitting
+		// does not leave three JVMs running in the background.
+		nodes.StopAll()
+
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
 

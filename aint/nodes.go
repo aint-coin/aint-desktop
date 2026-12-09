@@ -3,6 +3,7 @@ package aint
 import (
 	"errors"
 	"fmt"
+	"log"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -20,6 +21,11 @@ const nodeCount = 3
 // javaCommand is what the nodes are started with; a variable so the tests can
 // use a stand-in.
 var javaCommand = "java"
+
+// nodeStopGrace is how long a node may take to close its database and exit
+// before it is killed. Quitting the application waits the same, so a node is
+// only killed when it has refused to shut down for a whole minute.
+var nodeStopGrace = time.Minute
 
 // nodeRunner runs one node and remembers whether it is up.
 type nodeRunner struct {
@@ -172,7 +178,7 @@ func (c *nodesController) Stop(index int) error {
 		cmd.Process.Kill()
 	}
 
-	deadline := time.Now().Add(30 * time.Second)
+	deadline := time.Now().Add(nodeStopGrace)
 	for time.Now().Before(deadline) {
 		runner.mu.Lock()
 		running := runner.running
@@ -396,5 +402,56 @@ func javaArgs(jarPath, confPath string) []string {
 		"--add-opens=java.base/sun.nio.ch=ALL-UNNAMED",
 		"-jar", jarPath,
 		confPath,
+	}
+}
+
+// StopAll asks every running node to shut down at the same time and waits
+// nodeStopGrace for them to exit, killing only the ones that are still there
+// afterwards. It is used when the application quits, so no node is left running
+// behind it.
+func (c *nodesController) StopAll() {
+	var stopping sync.WaitGroup
+
+	for i := range c.runners {
+		stopping.Add(1)
+		go func(index int) {
+			defer stopping.Done()
+			if err := c.Stop(index); err != nil {
+				log.Printf("stop node %d: %v", index, err)
+			}
+		}(i + 1)
+	}
+
+	done := make(chan struct{})
+	go func() {
+		stopping.Wait()
+		close(done)
+	}()
+
+	select {
+	case <-done:
+		return
+	case <-time.After(nodeStopGrace):
+		log.Printf("the nodes did not stop within %s; killing them", nodeStopGrace)
+	}
+
+	for i := range c.runners {
+		c.kill(i + 1)
+	}
+}
+
+// kill stops node index the hard way, for a node that ignored the request to
+// shut down.
+func (c *nodesController) kill(index int) {
+	runner := &c.runners[index-1]
+
+	runner.mu.Lock()
+	cmd := runner.cmd
+	// The node is being stopped on purpose, so a killed process is no error.
+	runner.stopping = true
+	runner.mu.Unlock()
+
+	if cmd != nil {
+		cmd.Process.Kill()
 	}
 }
