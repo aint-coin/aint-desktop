@@ -8,6 +8,16 @@ Go language binding for the [webview library][webview].
 > [!NOTE]
 > Versions <= 0.1.1 are available in the [old repository][webview].
 
+> [!NOTE]
+> Aint Desktop vendors this module (`third_party/webview_go`) with local patches:
+>
+> * `SetIcon(data []byte)` on the `WebView` interface, which sets the native
+>   window icon — the icon window managers and taskbars show in the window list
+>   and, where the platform draws one, in the window title bar. It takes a PNG
+>   image on the GTK backend (`icon_gtk.go`) and an ICO resource on the Win32
+>   backend (`icon_windows.go`, which feeds `WM_SETICON` a title-bar and a
+>   taskbar image); the Cocoa backend ignores it (`icon_darwin.go`).
+
 ### Getting Started
 
 See [Go package documentation][go-docs] for the Go API documentation, or simply read the source code.

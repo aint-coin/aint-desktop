@@ -20,9 +20,9 @@ A small Go application that combines:
 │   ├── hello.html              hello world page served by the backend
 │   ├── tray.go                 system tray icon and menu
 │   └── window.go               native web view window (browser fallback)
-├── assets/                     tray icon (SVG for Linux, PNG for macOS, ICO for Windows)
+├── assets/                     app icon (SVG for Linux, PNG for macOS, ICO for Windows)
 ├── packaging/debian/           Debian package skeleton (.deb)
-├── third_party/webview_go/     patched webview_go bindings (WebKitGTK 4.1)
+├── third_party/webview_go/     patched webview_go bindings (WebKitGTK 4.1, SetIcon)
 ├── tools/rendericons/          rasterizes the SVG icon for the icon theme
 ├── .github/workflows/          build/release workflow
 ├── build-deb.sh                builds dist/aint-desktop_<version>_amd64.deb
@@ -60,8 +60,26 @@ go test ./...       # tests
 
 ## Icons
 
-The icons live in `assets/`. When the artwork changes, regenerate the derived
-files:
+The icons live in `assets/` and are shared by everything the application puts on
+screen:
+
+* the **system tray** icon,
+* the **native window icon**, which window managers and taskbars show in the
+  window list (the taskbar button on Windows, the window list on Linux) and,
+  where the platform draws one, in the window title bar.
+* the icon the Linux launcher and the `.deb` install for desktop menus.
+
+`aint/window.go` hands the icon to every window it opens through
+`webview.SetIcon` (added by the patch in `third_party/webview_go/`): a PNG
+rendered from the SVG on Linux, where GTK exports it as `_NET_WM_ICON` via
+`gtk_window_set_icon`, and the ICO resource on Windows, where the images are
+applied with `WM_SETICON` (small = title bar, big = taskbar and Alt+Tab). The
+Windows binary is built without an icon resource of its own, so setting the icon
+at runtime is what gives the window its icon when it is started from a terminal.
+macOS draws no per-window icon: the Dock and menu-bar icon comes from the
+application bundle built by `build-dmg.sh`.
+
+When the artwork changes, regenerate the derived files:
 
 ```sh
 go run ./tools/mkico assets/trayicon.png assets/trayicon.ico   # Windows icon resource
@@ -69,8 +87,8 @@ go run ./tools/rendericons assets/trayicon.svg /tmp/icons      # PNG set install
 ```
 
 `assets/trayicon.ico` must be a real icon resource (it is embedded in the binary
-for the Windows tray icon and used by `installer.iss`); a PNG renamed to `.ico`
-makes the Inno Setup build fail with `Icon file is invalid`.
+for the Windows tray and window icons and used by `installer.iss`); a PNG renamed
+to `.ico` makes the Inno Setup build fail with `Icon file is invalid`.
 
 ## Releases
 

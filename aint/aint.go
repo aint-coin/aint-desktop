@@ -32,7 +32,7 @@ func routes(m *macaron.Macaron) {
 
 // Start runs the Aint Desktop backend and shows the system tray icon. It blocks
 // until the tray is quit, then shuts the server down and returns.
-func Start(trayIcon TrayIcon, useWebView bool) {
+func Start(icon Icon, useWebView bool) {
 	routes(m)
 
 	server := &http.Server{
@@ -54,7 +54,7 @@ func Start(trayIcon TrayIcon, useWebView bool) {
 		// The window manager owns the native web view for the lifetime of the
 		// app, so windows can be closed and reopened from the tray.
 		if useWebView {
-			go runWindowManager()
+			go runWindowManager(icon)
 		}
 
 		// Open the window on startup. Closing it leaves the app running in the
@@ -62,7 +62,7 @@ func Start(trayIcon TrayIcon, useWebView bool) {
 		launchWindow(useWebView)
 	}
 
-	runTray(trayIcon, useWebView, func() {
+	runTray(icon, useWebView, func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
 

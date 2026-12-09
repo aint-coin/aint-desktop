@@ -19,37 +19,64 @@ const appName = "Aint Desktop"
 // Linux; panels scale it down to their own size.
 const trayIconSize = 64
 
-// TrayIcon holds the icon assets used for the system tray icon.
-type TrayIcon struct {
-	// SVG is rasterized for the tray icon on Linux.
+// windowIconSize is the edge length, in pixels, of the icon handed to the native
+// window. It is rendered large so high-DPI taskbars and title bars stay sharp;
+// the window manager scales it down to whatever the panel and title bar use.
+const windowIconSize = 256
+
+// Icon holds the icon assets of the application. The same artwork is used for
+// the system tray icon and for the native window icon, which window managers and
+// taskbars show in the window list and, where the platform draws one, in the
+// window title bar.
+type Icon struct {
+	// SVG is rasterized for the tray and window icons on Linux.
 	SVG []byte
 	// PNG is used for the tray icon on macOS and other non-Windows platforms.
 	PNG []byte
-	// ICO is used for the tray icon on Windows.
+	// ICO is used for the tray and window icons on Windows.
 	ICO []byte
 }
 
-// bytes returns the icon bytes that are appropriate for the current
-// operating system.
-func (t TrayIcon) bytes() ([]byte, error) {
+// bytes returns the icon bytes that are appropriate for the tray icon of the
+// current operating system.
+func (i Icon) bytes() ([]byte, error) {
 	switch runtime.GOOS {
 	case "windows":
-		return t.ICO, nil
+		return i.ICO, nil
 	case "linux":
-		data, err := renderSVGIcon(t.SVG)
+		data, err := renderSVGIcon(i.SVG, trayIconSize)
 		if err != nil {
 			return nil, fmt.Errorf("render Linux tray icon: %w", err)
 		}
 		return data, nil
 	default:
-		return t.PNG, nil
+		return i.PNG, nil
+	}
+}
+
+// windowBytes returns the icon bytes that the native window of the current
+// operating system expects: a PNG image for the GTK backend, an ICO resource for
+// the Win32 backend and nothing on macOS, which has no per-window icon.
+func (i Icon) windowBytes() ([]byte, error) {
+	switch runtime.GOOS {
+	case "windows":
+		return i.ICO, nil
+	case "linux":
+		data, err := renderSVGIcon(i.SVG, windowIconSize)
+		if err != nil {
+			return nil, fmt.Errorf("render Linux window icon: %w", err)
+		}
+		return data, nil
+	default:
+		// macOS keeps its icon in the application bundle; windows have none.
+		return nil, nil
 	}
 }
 
 // runTray shows the Aint Desktop tray icon and blocks until the tray is quit.
 // onShutdown is called after the tray icon has been removed so the rest of
 // the application can shut down cleanly.
-func runTray(icon TrayIcon, useWebView bool, onShutdown func()) {
+func runTray(icon Icon, useWebView bool, onShutdown func()) {
 	iconData, err := icon.bytes()
 	if err != nil {
 		log.Fatalf("prepare tray icon: %v", err)
@@ -88,8 +115,9 @@ func runTray(icon TrayIcon, useWebView bool, onShutdown func()) {
 	})
 }
 
-func renderSVGIcon(svg []byte) ([]byte, error) {
-	return svgicon.RenderPNG(svg, trayIconSize)
+// renderSVGIcon rasterizes the SVG icon into a size x size PNG.
+func renderSVGIcon(svg []byte, size int) ([]byte, error) {
+	return svgicon.RenderPNG(svg, size)
 }
 
 // openBrowser opens the given URL in the system's default web browser.

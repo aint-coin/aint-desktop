@@ -8,21 +8,21 @@ import (
 )
 
 //go:embed assets/trayicon.svg
-var trayIconSVG []byte
+var iconSVG []byte
 
 //go:embed assets/trayicon.png
-var trayIconPNG []byte
+var iconPNG []byte
 
 //go:embed assets/trayicon.ico
-var trayIconICO []byte
+var iconICO []byte
 
 func main() {
 	browser := flag.Bool("browser", false, "open the Aint Desktop interface in the default web browser instead of the native web view")
 	flag.Parse()
 
-	aint.Start(aint.TrayIcon{
-		SVG: trayIconSVG,
-		PNG: trayIconPNG,
-		ICO: trayIconICO,
+	aint.Start(aint.Icon{
+		SVG: iconSVG,
+		PNG: iconPNG,
+		ICO: iconICO,
 	}, !*browser)
 }

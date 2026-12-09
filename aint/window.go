@@ -31,25 +31,41 @@ var windowOpen atomic.Bool
 // otherwise migrate between OS threads between cgo calls, which aborts the
 // process at random. Each request opens a window that runs until the user
 // closes it; the next request reuses the same thread.
-func runWindowManager() {
+func runWindowManager(icon Icon) {
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
 
 	for range windowRequests {
-		showWindow()
+		showWindow(icon)
 		windowOpen.Store(false)
 	}
 }
 
 // showWindow creates the web view window and blocks until it is closed. It must
 // only be called from runWindowManager's goroutine.
-func showWindow() {
+func showWindow(icon Icon) {
 	w := webview.New(false)
 	defer w.Destroy()
 	w.SetTitle(appName)
+	setWindowIcon(w, icon)
 	w.SetSize(windowWidth, windowHeight, webview.HintNone)
 	w.Navigate(serverURL)
 	w.Run()
+}
+
+// setWindowIcon hands the application icon to the native window, so window
+// managers and taskbars show it in the window list (the taskbar button on
+// Windows, the window list on Linux) and, where the platform draws one, in the
+// window title bar. macOS keeps its Dock icon in the application bundle, so
+// windowBytes returns nothing there and the window is left alone.
+func setWindowIcon(w webview.WebView, icon Icon) {
+	data, err := icon.windowBytes()
+	if err != nil {
+		log.Printf("window icon: %v", err)
+		return
+	}
+
+	w.SetIcon(data)
 }
 
 // launchWindow opens the Aint Desktop interface. With useWebView it asks the
