@@ -99,17 +99,12 @@ func TestConfigureNode(t *testing.T) {
 // TestPrepareNode checks that the first run creates node1 with its seed and
 // configuration, and that a second run leaves them alone.
 func TestPrepareNode(t *testing.T) {
-	cacheDir := t.TempDir()
-	t.Chdir(t.TempDir())
+	// The downloaded node and the node directories share the folder the
+	// application runs from.
+	workingDir := t.TempDir()
+	t.Chdir(workingDir)
 
-	previous := userCacheDir
-	t.Cleanup(func() { userCacheDir = previous })
-	userCacheDir = func() (string, error) { return cacheDir, nil }
-
-	if err := os.MkdirAll(filepath.Join(cacheDir, "aint-desktop", "node"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(cacheDir, "aint-desktop", "node", nodeConfName), []byte(sampleNodeConf), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(workingDir, nodeConfName), []byte(sampleNodeConf), 0o644); err != nil {
 		t.Fatal(err)
 	}
 
@@ -178,20 +173,13 @@ func TestStartStopNode(t *testing.T) {
 		t.Skip("the stand-in for java is a shell script")
 	}
 
-	cacheDir := t.TempDir()
-	t.Chdir(t.TempDir())
+	workingDir := t.TempDir()
+	t.Chdir(workingDir)
 
-	previousCache, previousJava := userCacheDir, javaCommand
-	t.Cleanup(func() {
-		userCacheDir = previousCache
-		javaCommand = previousJava
-	})
-	userCacheDir = func() (string, error) { return cacheDir, nil }
+	previousJava := javaCommand
+	t.Cleanup(func() { javaCommand = previousJava })
 
-	nodeCache := filepath.Join(cacheDir, "aint-desktop", "node")
-	if err := os.MkdirAll(nodeCache, 0o755); err != nil {
-		t.Fatal(err)
-	}
+	nodeCache := workingDir
 	for name, content := range map[string]string{
 		nodeConfName: sampleNodeConf,
 		nodeJarName:  "jar",

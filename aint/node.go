@@ -27,22 +27,19 @@ const (
 	nodeUserAgent = "aint-desktop"
 )
 
-// The GitHub API and the user data directory are variables so the tests can
-// point them at a fake server and a temporary directory.
-var (
-	githubAPIBase = "https://api.github.com"
-	userCacheDir  = os.UserCacheDir
-)
+// githubAPIBase is a variable so the tests can point the release lookup at a
+// fake server.
+var githubAPIBase = "https://api.github.com"
 
-// nodeDir is the directory the node is downloaded into. It is a per-user
-// directory because the folder the application is installed in (Program Files,
-// /opt/...) is not writable for the user the window runs as.
+// nodeDir is the folder the node jar and aint.conf are downloaded into: the
+// folder Aint Desktop was started from, next to the node1, node2 and node3
+// directories.
 func nodeDir() (string, error) {
-	base, err := userCacheDir()
+	workingDir, err := os.Getwd()
 	if err != nil {
-		return "", fmt.Errorf("locate the user data directory: %w", err)
+		return "", fmt.Errorf("locate the folder the application was started from: %w", err)
 	}
-	return filepath.Join(base, "aint-desktop", "node"), nil
+	return workingDir, nil
 }
 
 // NodeStatus is what the window shows about the node.

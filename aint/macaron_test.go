@@ -154,7 +154,7 @@ func TestNodeDownloadRoute(t *testing.T) {
 		}
 		if status.Installed {
 			for name, want := range map[string][]byte{nodeJarName: jar, nodeConfName: conf} {
-				got, err := os.ReadFile(filepath.Join(cacheDir, "aint-desktop", "node", name))
+				got, err := os.ReadFile(filepath.Join(cacheDir, name))
 				if err != nil {
 					t.Fatalf("read %s: %v", name, err)
 				}

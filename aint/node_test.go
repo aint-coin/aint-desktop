@@ -49,13 +49,12 @@ func fakeNodeRelease(t *testing.T, cacheDir string) (jar, conf []byte) {
 		t.Error("the ride-runner jar was downloaded")
 	})
 
-	previousBase, previousCache := githubAPIBase, userCacheDir
-	t.Cleanup(func() {
-		githubAPIBase = previousBase
-		userCacheDir = previousCache
-	})
+	previousBase := githubAPIBase
+	t.Cleanup(func() { githubAPIBase = previousBase })
 	githubAPIBase = server.URL
-	userCacheDir = func() (string, error) { return cacheDir, nil }
+
+	// The node is downloaded into the folder the application runs from.
+	t.Chdir(cacheDir)
 
 	return jar, conf
 }
@@ -94,7 +93,7 @@ func TestNodeManagerDownload(t *testing.T) {
 		t.Fatalf("run: %v", err)
 	}
 
-	dir := filepath.Join(cacheDir, "aint-desktop", "node")
+	dir := cacheDir
 	for name, want := range map[string][]byte{nodeJarName: jar, nodeConfName: conf} {
 		got, err := os.ReadFile(filepath.Join(dir, name))
 		if err != nil {
@@ -126,12 +125,9 @@ func TestNodeManagerDownload(t *testing.T) {
 // TestNodeInstalled checks the "already downloaded" test the window relies on.
 func TestNodeInstalled(t *testing.T) {
 	cacheDir := t.TempDir()
+	t.Chdir(cacheDir)
 
-	previous := userCacheDir
-	t.Cleanup(func() { userCacheDir = previous })
-	userCacheDir = func() (string, error) { return cacheDir, nil }
-
-	dir := filepath.Join(cacheDir, "aint-desktop", "node")
+	dir := cacheDir
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatal(err)
 	}
