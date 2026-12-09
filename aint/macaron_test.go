@@ -52,13 +52,17 @@ func TestIndexView(t *testing.T) {
 		"padding-top: 50px",
 		"bg-white",
 		"Download Aint Node",
-		"Aint Node downloaded.",
 		`id="nodes"`,
 		`id="node-list"`,
 	} {
 		if !strings.Contains(page, want) {
 			t.Errorf("page does not contain %q", want)
 		}
+	}
+
+	// The downloaded state is shown by the node buttons, not by a message.
+	if strings.Contains(page, "Aint Node downloaded") {
+		t.Error("the page still shows the \"Aint Node downloaded.\" message")
 	}
 }
 

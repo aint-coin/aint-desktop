@@ -14,9 +14,9 @@ Aint Desktop needs the **Aint node** and a **Java runtime** (21 or newer).
 Neither is bundled. The Debian package depends on `aint` and `default-jre`; the
 Windows installer downloads and installs the Eclipse Temurin JRE when no Java
 runtime is present. The node is downloaded from the window: when the node files
-are missing it shows a *Download Aint Node* button, downloads the latest
-`aint-all-*.jar` and `aint.conf` from the aint-coin/aint GitHub releases while
-showing the progress, and then reports *Aint Node downloaded.*
+are missing it shows a *Download Aint Node* button and the download progress;
+once they are there, the button is replaced by the three node rows with their
+Start/Stop buttons.
 
 Everything the node needs lives in the **folder Aint Desktop was started from**
 (the same folder as the `node1`, `node2` and `node3` directories): `aint-all.jar`

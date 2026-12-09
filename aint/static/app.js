@@ -6,7 +6,6 @@
   var progress = document.getElementById("node-progress");
   var bar = document.getElementById("node-bar");
   var progressText = document.getElementById("node-progress-text");
-  var done = document.getElementById("node-done");
   var nodesCard = document.getElementById("nodes");
   var nodeList = document.getElementById("node-list");
   var error = document.getElementById("node-error");
@@ -27,13 +26,11 @@
 
     if (status.installed) {
       card.classList.add("d-none");
-      done.classList.remove("d-none");
       nodesCard.classList.remove("d-none");
       return;
     }
 
     nodesCard.classList.add("d-none");
-    done.classList.add("d-none");
     card.classList.remove("d-none");
     downloadButton.disabled = status.downloading;
 
