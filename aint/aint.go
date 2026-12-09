@@ -25,15 +25,18 @@ func init() {
 	m = initMacaron()
 }
 
-// routes registers all HTTP routes on the given macaron instance.
-func routes(m *macaron.Macaron) {
+// routes registers all HTTP routes on the given macaron instance. logo is the
+// image the page displays.
+func routes(m *macaron.Macaron, logo []byte) {
 	m.Get("/", helloView)
+	m.Get(logoPath, logoView(logo))
 }
 
-// Start runs the Aint Desktop backend and shows the system tray icon. It blocks
-// until the tray is quit, then shuts the server down and returns.
-func Start(icon Icon, useWebView bool) {
-	routes(m)
+// Start runs the Aint Desktop backend, shows the system tray icon and opens the
+// window. It blocks until the tray is quit, then shuts the server down and
+// returns.
+func Start(icon Icon, logo []byte, useWebView bool) {
+	routes(m, logo)
 
 	server := &http.Server{
 		Addr:    serverAddr,

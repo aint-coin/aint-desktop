@@ -6,8 +6,8 @@ A small Go application that combines:
 
 * a **macaron** HTTP backend (`gopkg.in/macaron.v1`) listening on
   `127.0.0.1:4321`,
-* a **native web view** window (`github.com/webview/webview_go`) that loads the
-  backend's hello world page,
+* a **native web view** window (`github.com/webview/webview_go`) that shows the
+  backend's page — the Aint logo on a white background,
 * a **system tray** icon (`fyne.io/systray`) to reopen the window or quit.
 
 ## Layout
@@ -17,10 +17,10 @@ A small Go application that combines:
 ├── aint/                       application package (previously `cms` in doolox)
 │   ├── aint.go                 server + tray wiring, server address
 │   ├── macaron.go              macaron setup, routes and handlers
-│   ├── hello.html              hello world page served by the backend
+│   ├── hello.html              page served by the backend (the logo on white)
 │   ├── tray.go                 system tray icon and menu
 │   └── window.go               native web view window (browser fallback)
-├── assets/                     app icon (SVG for Linux, PNG for macOS, ICO for Windows)
+├── assets/                     app icon (SVG/PNG/ICO) and the logo shown in the window
 ├── packaging/debian/           Debian package skeleton (.deb)
 ├── third_party/webview_go/     patched webview_go bindings (WebKitGTK 4.1, SetIcon)
 ├── tools/rendericons/          rasterizes the SVG icon for the icon theme
