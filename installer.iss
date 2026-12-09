@@ -1,12 +1,18 @@
 ; ============================================================================
 ;  Aint Desktop Windows installer
 ;  ----------------------------------------------------------------------------
-;  Requires Inno Setup 6+ (https://jrsoftware.org/isinfo.php)
+;  Requires Inno Setup 6.3+ (https://jrsoftware.org/isinfo.php): the Java
+;  runtime is downloaded during setup, which needs the download support added
+;  in 6.3.
 ;
 ;  Build the Windows binary FIRST (from PowerShell in the project root):
 ;      .\build.ps1
 ;  which produces bin\aint-desktop-windows-amd64.exe. Then compile this script
 ;  (ISCC.exe installer.iss) -> dist\aint-desktop-setup-<version>.exe.
+;
+;  Aint Desktop needs a Java runtime (21 or newer). It is NOT bundled with this
+;  installer: setup downloads the Eclipse Temurin JRE from Adoptium and installs
+;  it before the wizard finishes, unless a Java runtime is already present.
 ;
 ;  Layout after install:
 ;      C:\Program Files\Aint Desktop\
@@ -18,8 +24,20 @@
 #define MyAppPublisher "Aint"
 #define MyAppExeName "aint-desktop.exe"
 
+; Eclipse Temurin JRE (Adoptium) that setup downloads and installs. Bump the
+; version, size and SHA-256 together when moving to a newer release.
+#define JavaUrl "https://github.com/adoptium/temurin21-binaries/releases/download/jdk-21.0.13.1%2B2/OpenJDK21U-jre_x64_windows_hotspot_21.0.13.1_2.msi"
+#define JavaSize "35_024_896"
+#define JavaSHA256 "edd761b200d7896fc40382bc14c3e077c3d4d3011682157d4db6f487e2bce081"
+
 ; App version lives in version.iss (single source of truth for all targets).
 #include "version.iss"
+
+; The Java runtime is downloaded while setup runs, which Inno Setup only
+; supports from 6.3 on.
+#if VER < EncodeVer(6,3,0)
+  #error Inno Setup 6.3 or newer is required to compile this installer
+#endif
 
 [Setup]
 ; Unique, stable identifier for this application. Keep it the same across
@@ -50,6 +68,10 @@ SolidCompression=yes
 WizardStyle=modern
 
 [Tasks]
+; The Java runtime is required, so this task is always checked and is disabled
+; in [Code] (see CurPageChanged): the user sees it but cannot turn it off.
+Name: "javaruntime"; Description: "Download and install the Java runtime (required)"
+
 ; Optional desktop shortcut in addition to the Start Menu entry.
 Name: "desktopicon"; Description: "Create a &desktop shortcut"; GroupDescription: "Additional shortcuts:"; Flags: unchecked
 
@@ -64,6 +86,17 @@ Source: "bin\aint-desktop-windows-amd64.exe"; DestDir: "{app}"; DestName: "{#MyA
 ; ---------------------------------------------------------------------------
 Source: "assets\*"; DestDir: "{app}\assets"; Flags: ignoreversion recursesubdirs createallsubdirs
 
+; ---------------------------------------------------------------------------
+; The Java runtime is not bundled: setup downloads it (in the "Preparing to
+; install" step, before any file is installed) and installs it silently below,
+; so it is in place before the wizard finishes. Skipped when a Java runtime is
+; already installed. The hash protects the download against tampering.
+; ---------------------------------------------------------------------------
+Source: "{#JavaUrl}"; DestDir: "{tmp}"; DestName: "aint-java-runtime.msi"; \
+    Hash: "{#JavaSHA256}"; ExternalSize: {#JavaSize}; \
+    Flags: external download deleteafterinstall ignoreversion; \
+    Tasks: javaruntime; Check: JavaNeeded
+
 [Icons]
 ; Start Menu entry.
 Name: "{group}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; IconFilename: "{app}\assets\trayicon.ico"; Comment: "Launch {#MyAppName}"
@@ -72,6 +105,77 @@ Name: "{group}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; IconFilename: "
 Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; IconFilename: "{app}\assets\trayicon.ico"; Comment: "Launch {#MyAppName}"; Tasks: desktopicon
 
 [Run]
+; Install the Java runtime that was downloaded above, silently and before the
+; wizard finishes (this runs before the "launch" entry below, so the app always
+; starts with a Java runtime available).
+Filename: "{sys}\msiexec.exe"; \
+    Parameters: "/i ""{tmp}\aint-java-runtime.msi"" /qn /norestart ADDLOCAL=FeatureMain,FeatureJavaHome,FeatureEnvironment"; \
+    StatusMsg: "Installing the Java runtime..."; \
+    Flags: waituntilterminated runhidden; \
+    Tasks: javaruntime; Check: JavaNeeded
+
 ; Optionally launch Aint Desktop when the installer finishes.
 ; "nowait" is required: it is a system-tray app that keeps running until quit.
 Filename: "{app}\{#MyAppExeName}"; Description: "Launch {#MyAppName} now"; Flags: nowait postinstall skipifsilent
+
+[Code]
+var
+  { Set at startup: True when no Java runtime was found and setup therefore has
+    to download and install one. }
+  JavaMissing: Boolean;
+
+{ True when setup still has to install the Java runtime. }
+function JavaNeeded: Boolean;
+begin
+  Result := JavaMissing;
+end;
+
+{ Reports whether a Java runtime is registered. Temurin (Eclipse Adoptium),
+  Oracle, Microsoft and other vendors register themselves under one of these
+  keys, in either registry view. }
+function IsJavaInstalled: Boolean;
+begin
+  Result :=
+    RegKeyExists(HKLM64, 'SOFTWARE\Eclipse Adoptium\JRE') or
+    RegKeyExists(HKLM64, 'SOFTWARE\Eclipse Adoptium\JDK') or
+    RegKeyExists(HKLM64, 'SOFTWARE\JavaSoft\JRE') or
+    RegKeyExists(HKLM64, 'SOFTWARE\JavaSoft\JDK') or
+    RegKeyExists(HKLM64, 'SOFTWARE\Microsoft\JDK') or
+    RegKeyExists(HKLM32, 'SOFTWARE\Eclipse Adoptium\JRE') or
+    RegKeyExists(HKLM32, 'SOFTWARE\Eclipse Adoptium\JDK') or
+    RegKeyExists(HKLM32, 'SOFTWARE\JavaSoft\JRE') or
+    RegKeyExists(HKLM32, 'SOFTWARE\JavaSoft\JDK') or
+    RegKeyExists(HKLM32, 'SOFTWARE\Microsoft\JDK');
+end;
+
+function InitializeSetup: Boolean;
+begin
+  JavaMissing := not IsJavaInstalled;
+  Result := True;
+end;
+
+procedure CurPageChanged(CurPageID: Integer);
+var
+  Index: Integer;
+begin
+  if CurPageID = wpSelectTasks then
+  begin
+    { The task list is only populated once its page is shown. The Java runtime is
+      required, so show its option checked and stop the user from clearing it.
+      The item is found by caption because Inno Setup inserts group headers for
+      the grouped tasks into the same list. }
+    for Index := 0 to WizardForm.TasksList.Items.Count - 1 do
+      if Pos('Java runtime', WizardForm.TasksList.ItemCaption[Index]) > 0 then
+      begin
+        WizardForm.TasksList.Checked[Index] := True;
+        WizardForm.TasksList.ItemEnabled[Index] := False;
+        if not JavaNeeded then
+          WizardForm.TasksList.ItemCaption[Index] := 'Java runtime (already installed)';
+      end;
+  end
+  else if (CurPageID = wpFinished) and JavaNeeded and not IsJavaInstalled then
+    MsgBox('The Java runtime could not be installed automatically.' + #13#10 +
+           'Aint Desktop needs Java 21 or newer to run: please install it from ' +
+           'https://adoptium.net/ and then start Aint Desktop again.',
+           mbInformation, MB_OK);
+end;
