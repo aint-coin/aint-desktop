@@ -9,15 +9,13 @@
 package main
 
 import (
-	"bytes"
 	"fmt"
 	"image"
 	"image/png"
 	"os"
 	"path/filepath"
 
-	"github.com/srwiley/oksvg"
-	"github.com/srwiley/rasterx"
+	"aint-desktop/internal/svgicon"
 )
 
 // iconBase is the file name prefix of the rendered icons; it matches the
@@ -59,21 +57,10 @@ func main() {
 	}
 }
 
-// render rasterizes the SVG into a size x size RGBA image.
+// render rasterizes the SVG into a size x size RGBA image, using the same
+// pipeline (and stroke-width correction) as the application itself.
 func render(svgData []byte, size int) (image.Image, error) {
-	icon, err := oksvg.ReadIconStream(bytes.NewReader(svgData), oksvg.StrictErrorMode)
-	if err != nil {
-		return nil, err
-	}
-
-	canvas := image.NewRGBA(image.Rect(0, 0, size, size))
-	icon.SetTarget(0, 0, float64(size), float64(size))
-
-	scanner := rasterx.NewScannerGV(size, size, canvas, canvas.Bounds())
-	dasher := rasterx.NewDasher(size, size, scanner)
-	icon.Draw(dasher, 1)
-
-	return canvas, nil
+	return svgicon.Render(svgData, size)
 }
 
 // writePNG encodes img as a PNG file at path.

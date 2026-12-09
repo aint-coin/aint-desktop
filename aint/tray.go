@@ -1,22 +1,23 @@
 package aint
 
 import (
-	"bytes"
 	"fmt"
-	"image"
-	"image/png"
 	"log"
 	"os/exec"
 	"runtime"
 
 	"fyne.io/systray"
-	"github.com/srwiley/oksvg"
-	"github.com/srwiley/rasterx"
+
+	"aint-desktop/internal/svgicon"
 )
 
 // appName is the user-facing name of the application, used by the tray icon and
 // the native web view window.
 const appName = "Aint Desktop"
+
+// trayIconSize is the edge length, in pixels, of the tray icon rendered on
+// Linux; panels scale it down to their own size.
+const trayIconSize = 64
 
 // TrayIcon holds the icon assets used for the system tray icon.
 type TrayIcon struct {
@@ -88,24 +89,7 @@ func runTray(icon TrayIcon, useWebView bool, onShutdown func()) {
 }
 
 func renderSVGIcon(svg []byte) ([]byte, error) {
-	const size = 64
-
-	icon, err := oksvg.ReadIconStream(bytes.NewReader(svg), oksvg.StrictErrorMode)
-	if err != nil {
-		return nil, err
-	}
-
-	canvas := image.NewRGBA(image.Rect(0, 0, size, size))
-	icon.SetTarget(0, 0, size, size)
-	dasher := rasterx.NewDasher(size, size, rasterx.NewScannerGV(size, size, canvas, canvas.Bounds()))
-	icon.Draw(dasher, 1)
-
-	var pngBytes bytes.Buffer
-	if err := png.Encode(&pngBytes, canvas); err != nil {
-		return nil, err
-	}
-
-	return pngBytes.Bytes(), nil
+	return svgicon.RenderPNG(svg, trayIconSize)
 }
 
 // openBrowser opens the given URL in the system's default web browser.
