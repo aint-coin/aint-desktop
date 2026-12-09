@@ -5,10 +5,11 @@ Priority: optional
 Architecture: amd64
 Maintainer: Aint <support@aint-coin.org>
 Homepage: https://github.com/aint-coin/aint-desktop
-Depends: default-jre, libc6, hicolor-icon-theme, libgtk-3-0, libwebkit2gtk-4.1-0
+Depends: aint, default-jre, libc6, hicolor-icon-theme, libgtk-3-0, libwebkit2gtk-4.1-0
 Description: Desktop application for Aint
  Aint Desktop runs a local Macaron web server and shows its interface in a
  native web view window. It lives in the system tray, so the application keeps
  running while its windows are closed.
  .
- A Java runtime is required: default-jre is installed as a dependency.
+ It needs the Aint node and a Java runtime, which are installed as
+ dependencies: aint (the node, with its configuration) and default-jre.

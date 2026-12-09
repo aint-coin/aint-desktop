@@ -10,9 +10,11 @@
 ;  which produces bin\aint-desktop-windows-amd64.exe. Then compile this script
 ;  (ISCC.exe installer.iss) -> dist\aint-desktop-setup-<version>.exe.
 ;
-;  Aint Desktop needs a Java runtime (21 or newer). It is NOT bundled with this
-;  installer: setup downloads the Eclipse Temurin JRE from Adoptium and installs
-;  it before the wizard finishes, unless a Java runtime is already present.
+;  Aint Desktop needs a Java runtime (21 or newer) and the Aint node. Neither is
+;  bundled: setup downloads the Eclipse Temurin JRE from Adoptium and installs
+;  it before the wizard finishes (unless a Java runtime is already present), and
+;  downloads the latest aint node jar and aint.conf from the aint-coin/aint
+;  releases into the application folder.
 ;
 ;  Layout after install:
 ;      C:\Program Files\Aint Desktop\
@@ -94,8 +96,18 @@ Source: "assets\*"; DestDir: "{app}\assets"; Flags: ignoreversion recursesubdirs
 ; ---------------------------------------------------------------------------
 Source: "{#JavaUrl}"; DestDir: "{tmp}"; DestName: "aint-java-runtime.msi"; \
     Hash: "{#JavaSHA256}"; ExternalSize: {#JavaSize}; \
-    Flags: external download deleteafterinstall ignoreversion; \
+    Flags: external download ignoreversion; \
     Tasks: javaruntime; Check: JavaNeeded
+
+; ---------------------------------------------------------------------------
+; Aint node files. The jar and aint.conf are downloaded by [Code] before the
+; install step (the jar's asset name contains the version, so its URL is looked
+; up in the latest aint release on GitHub); these entries move them from {tmp}
+; into the application folder and register them for uninstall.
+; ---------------------------------------------------------------------------
+Source: "{tmp}\aint-all.jar"; DestDir: "{app}"; Flags: external ignoreversion
+; The node's configuration is a user file: keep an existing one on upgrades.
+Source: "{tmp}\aint.conf"; DestDir: "{app}"; Flags: external ignoreversion onlyifdoesntexist
 
 [Icons]
 ; Start Menu entry.
@@ -119,10 +131,25 @@ Filename: "{sys}\msiexec.exe"; \
 Filename: "{app}\{#MyAppExeName}"; Description: "Launch {#MyAppName} now"; Flags: nowait postinstall skipifsilent
 
 [Code]
+const
+  { Latest aint release, as returned by the GitHub API. }
+  AintReleasesApi = 'https://api.github.com/repos/aint-coin/aint/releases/latest';
+  { The node jar is published as aint-all-<version>.jar, so its URL is looked up. }
+  AintJarAssetKey = '"name":"aint-all-';
+  AintDownloadUrlKey = '"browser_download_url":"';
+  { aint.conf has the same name in every release. }
+  AintConfUrl = 'https://github.com/aint-coin/aint/releases/latest/download/aint.conf';
+
 var
   { Set at startup: True when no Java runtime was found and setup therefore has
     to download and install one. }
   JavaMissing: Boolean;
+  { Downloads the Aint node files while showing the progress. }
+  DownloadPage: TDownloadWizardPage;
+  { URL of the node jar in the latest aint release. }
+  AintJarUrl: String;
+  { True once the node files are in {tmp}, so they are downloaded only once. }
+  DownloadsPrepared: Boolean;
 
 { True when setup still has to install the Java runtime. }
 function JavaNeeded: Boolean;
@@ -148,10 +175,144 @@ begin
     RegKeyExists(HKLM32, 'SOFTWARE\Microsoft\JDK');
 end;
 
+{ Returns the position of Sub in S at or after Start, or 0 when there is none. }
+function PosFrom(const Sub, S: AnsiString; Start: Integer): Integer;
+begin
+  Result := Pos(Sub, Copy(S, Start, Length(S) - Start + 1));
+  if Result > 0 then
+    Result := Result + Start - 1;
+end;
+
+{ Asks GitHub for the latest aint release and remembers the URL of its node jar. }
+function ResolveAintJar: Boolean;
+var
+  Json: AnsiString;
+  Start, Stop: Integer;
+begin
+  Result := False;
+  AintJarUrl := '';
+
+  try
+    DownloadTemporaryFile(AintReleasesApi, 'aint-release.json', '', nil);
+  except
+    Log('Could not query the latest aint release: ' + GetExceptionMessage);
+    Exit;
+  end;
+
+  if not LoadStringFromFile(ExpandConstant('{tmp}\aint-release.json'), Json) then
+  begin
+    Log('Could not read the latest aint release information.');
+    Exit;
+  end;
+
+  Start := Pos(AintJarAssetKey, Json);
+  if Start = 0 then
+  begin
+    Log('The latest aint release has no aint-all-*.jar asset.');
+    Exit;
+  end;
+
+  Start := PosFrom(AintDownloadUrlKey, Json, Start);
+  if Start = 0 then
+    Exit;
+  Start := Start + Length(AintDownloadUrlKey);
+
+  Stop := PosFrom('"', Json, Start);
+  if Stop = 0 then
+    Exit;
+
+  AintJarUrl := Copy(Json, Start, Stop - Start);
+  Result := AintJarUrl <> '';
+  if Result then
+    Log('Latest aint node jar: ' + AintJarUrl);
+end;
+
+{ Downloads the node jar and aint.conf to {tmp}, where the [Files] entries pick
+  them up, showing the download progress. Returns False when they could not be
+  downloaded, so setup stops instead of installing without the node. }
+function PrepareDownloads: Boolean;
+begin
+  Result := False;
+  if DownloadsPrepared then
+  begin
+    Result := True;
+    Exit;
+  end;
+
+  if not ResolveAintJar then
+  begin
+    if not WizardSilent then
+      MsgBox('Could not find the latest Aint node download on GitHub.' + #13#10 +
+        'Please check the internet connection and run the installer again.',
+        mbCriticalError, MB_OK);
+    Exit;
+  end;
+
+  if WizardSilent then
+  begin
+    { Nothing to show the progress on. }
+    try
+      DownloadTemporaryFile(AintJarUrl, 'aint-all.jar', '', nil);
+      DownloadTemporaryFile(AintConfUrl, 'aint.conf', '', nil);
+      DownloadsPrepared := True;
+      Result := True;
+    except
+      Log('Downloading the Aint node files failed: ' + GetExceptionMessage);
+    end;
+    Exit;
+  end;
+
+  DownloadPage.Clear;
+  DownloadPage.Add(AintJarUrl, 'aint-all.jar', '');
+  DownloadPage.Add(AintConfUrl, 'aint.conf', '');
+  DownloadPage.Show;
+  try
+    try
+      DownloadPage.Download;
+      DownloadsPrepared := True;
+      Result := True;
+    except
+      if DownloadPage.AbortedByUser then
+        Log('The Aint node download was aborted by the user.')
+      else
+        SuppressibleMsgBox(AddPeriod(Format('%s: %s',
+          [DownloadPage.LastBaseNameOrUrl, GetExceptionMessage])),
+          mbCriticalError, MB_OK, IDOK);
+    end;
+  finally
+    DownloadPage.Hide;
+  end;
+end;
+
 function InitializeSetup: Boolean;
 begin
   JavaMissing := not IsJavaInstalled;
   Result := True;
+end;
+
+procedure InitializeWizard;
+begin
+  DownloadPage := CreateDownloadPage(SetupMessage(msgWizardPreparing),
+    SetupMessage(msgPreparingDesc), nil);
+  DownloadPage.ShowBaseNameInsteadOfUrl := True;
+end;
+
+function NextButtonClick(CurPageID: Integer): Boolean;
+begin
+  Result := True;
+  { Download the node files while leaving the "Ready to install" page, so the
+    user sees the progress before anything is installed. }
+  if CurPageID = wpReady then
+    Result := PrepareDownloads;
+end;
+
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+begin
+  Result := '';
+  { Silent setups never visit the Ready page, so download here instead. }
+  if (not DownloadsPrepared) and (not PrepareDownloads) then
+    Result := 'The Aint node files could not be downloaded. Check the internet ' +
+      'connection and run the installer again.';
 end;
 
 procedure CurPageChanged(CurPageID: Integer);

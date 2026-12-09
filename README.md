@@ -10,10 +10,11 @@ A small Go application that combines:
   backend's page — the Aint logo on a white background,
 * a **system tray** icon (`fyne.io/systray`) to reopen the window or quit.
 
-Aint Desktop needs a **Java runtime** (21 or newer). It is not bundled: the
-Debian package depends on `default-jre`, and the Windows installer downloads the
-Eclipse Temurin JRE from Adoptium and installs it before the wizard finishes,
-unless a Java runtime is already present.
+Aint Desktop needs the **Aint node** and a **Java runtime** (21 or newer).
+Neither is bundled: the Debian package depends on `aint` and `default-jre`, and
+the Windows installer downloads the Eclipse Temurin JRE, the latest
+`aint-all-*.jar` node jar and `aint.conf` from GitHub before the wizard
+finishes.
 
 ## Layout
 
