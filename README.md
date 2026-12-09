@@ -7,14 +7,16 @@ A small Go application that combines:
 * a **macaron** HTTP backend (`gopkg.in/macaron.v1`) listening on
   `127.0.0.1:4321`,
 * a **native web view** window (`github.com/webview/webview_go`) that shows the
-  backend's page — the Aint logo on a white background,
+  backend's page — the Aint logo and the node download, built with Bootstrap,
 * a **system tray** icon (`fyne.io/systray`) to reopen the window or quit.
 
 Aint Desktop needs the **Aint node** and a **Java runtime** (21 or newer).
-Neither is bundled: the Debian package depends on `aint` and `default-jre`, and
-the Windows installer downloads the Eclipse Temurin JRE, the latest
-`aint-all-*.jar` node jar and `aint.conf` from GitHub before the wizard
-finishes.
+Neither is bundled. The Debian package depends on `aint` and `default-jre`; the
+Windows installer downloads and installs the Eclipse Temurin JRE when no Java
+runtime is present. The node is downloaded from the window: when the node files
+are missing it shows a *Download Aint Node* button, downloads the latest
+`aint-all-*.jar` and `aint.conf` from the aint-coin/aint GitHub releases while
+showing the progress, and then reports *Aint Node downloaded.*
 
 ## Layout
 
@@ -23,7 +25,9 @@ finishes.
 ├── aint/                       application package (previously `cms` in doolox)
 │   ├── aint.go                 server + tray wiring, server address
 │   ├── macaron.go              macaron setup, routes and handlers
-│   ├── hello.html              page served by the backend (the logo on white)
+│   ├── index.html              page the window shows (Bootstrap, logo, node download)
+│   ├── node.go                 downloads the Aint node from the GitHub releases
+│   ├── static/                 Bootstrap, embedded so the page works offline
 │   ├── tray.go                 system tray icon and menu
 │   └── window.go               native web view window (browser fallback)
 ├── assets/                     app icon (SVG/PNG/ICO) and the logo shown in the window

@@ -2,22 +2,38 @@ package aint
 
 import (
 	"bytes"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	macaron "gopkg.in/macaron.v1"
 )
 
-// TestHelloView guards the page the window loads: it has to be served as HTML and
-// show the logo image.
-func TestHelloView(t *testing.T) {
+// testServer routes the real handlers on a fresh macaron instance.
+func testServer(logo []byte) *macaron.Macaron {
 	m := macaron.New()
-	routes(m, []byte("\x89PNG logo"))
+	routes(m, logo)
+	return m
+}
+
+// get performs a GET request against m.
+func get(t *testing.T, m *macaron.Macaron, path string) *httptest.ResponseRecorder {
+	t.Helper()
 
 	rec := httptest.NewRecorder()
-	m.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/", nil))
+	m.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))
+	return rec
+}
+
+// TestIndexView guards the page the window shows: it is built with Bootstrap,
+// shows the logo and offers the node download.
+func TestIndexView(t *testing.T) {
+	rec := get(t, testServer([]byte("\x89PNG logo")), "/")
 
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
@@ -27,20 +43,47 @@ func TestHelloView(t *testing.T) {
 	}
 
 	page := rec.Body.String()
-	if !strings.Contains(page, `<img src="`+logoPath+`"`) {
-		t.Errorf("page does not show %s", logoPath)
+	for _, want := range []string{
+		`href="/static/bootstrap.min.css"`,
+		`src="/static/bootstrap.bundle.min.js"`,
+		`<img src="` + logoPath + `"`,
+		"max-width: 200px",
+		"padding-top: 50px",
+		"bg-white",
+		"Download Aint Node",
+		"Aint Node downloaded.",
+		"/node/status",
+		"/node/download",
+	} {
+		if !strings.Contains(page, want) {
+			t.Errorf("page does not contain %q", want)
+		}
 	}
-	if !strings.Contains(page, "background: #ffffff") {
-		t.Error("page background is not white")
-	}
-	if !strings.Contains(page, "max-width: min(200px, 100%)") {
-		t.Error("the logo is not capped at 200px wide")
-	}
-	if !strings.Contains(page, "align-items: flex-start") {
-		t.Error("the logo is not aligned to the top of the window")
-	}
-	if !strings.Contains(page, "padding: 50px") {
-		t.Error("the logo has no 50px margin at the top")
+}
+
+// TestBootstrapViews guards that the Bootstrap files the page links are embedded
+// and served, so the window renders without network access.
+func TestBootstrapViews(t *testing.T) {
+	m := testServer([]byte("\x89PNG logo"))
+
+	for _, asset := range []struct {
+		path        string
+		contentType string
+	}{
+		{path: "/static/bootstrap.min.css", contentType: "text/css; charset=utf-8"},
+		{path: "/static/bootstrap.bundle.min.js", contentType: "text/javascript; charset=utf-8"},
+	} {
+		rec := get(t, m, asset.path)
+		if rec.Code != http.StatusOK {
+			t.Errorf("%s status = %d, want %d", asset.path, rec.Code, http.StatusOK)
+			continue
+		}
+		if got := rec.Header().Get("Content-Type"); got != asset.contentType {
+			t.Errorf("%s content type = %q, want %q", asset.path, got, asset.contentType)
+		}
+		if !strings.Contains(rec.Body.String(), "Bootstrap") {
+			t.Errorf("%s does not look like Bootstrap", asset.path)
+		}
 	}
 }
 
@@ -48,11 +91,7 @@ func TestHelloView(t *testing.T) {
 // PNG, so the window needs no network access.
 func TestLogoView(t *testing.T) {
 	logo := []byte("\x89PNG logo")
-	m := macaron.New()
-	routes(m, logo)
-
-	rec := httptest.NewRecorder()
-	m.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, logoPath, nil))
+	rec := get(t, testServer(logo), logoPath)
 
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
@@ -68,13 +107,54 @@ func TestLogoView(t *testing.T) {
 // TestLogoViewMissing checks that a binary without the logo reports it instead of
 // serving an empty image.
 func TestLogoViewMissing(t *testing.T) {
-	m := macaron.New()
-	routes(m, nil)
-
-	rec := httptest.NewRecorder()
-	m.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, logoPath, nil))
+	rec := get(t, testServer(nil), logoPath)
 
 	if rec.Code != http.StatusNotFound {
 		t.Errorf("status = %d, want %d", rec.Code, http.StatusNotFound)
 	}
+}
+
+// TestNodeDownloadRoute drives the two node endpoints: the window asks for the
+// node, polls the status while it downloads, and ends up with both files in the
+// node directory.
+func TestNodeDownloadRoute(t *testing.T) {
+	cacheDir := t.TempDir()
+	jar, conf := fakeNodeRelease(t, cacheDir)
+
+	previous := nodeState
+	nodeState = &nodeManager{}
+	t.Cleanup(func() { nodeState = previous })
+
+	m := testServer([]byte("\x89PNG logo"))
+
+	rec := httptest.NewRecorder()
+	m.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/node/download", nil))
+	if rec.Code != http.StatusAccepted {
+		t.Fatalf("status = %d, want %d", rec.Code, http.StatusAccepted)
+	}
+
+	deadline := time.Now().Add(10 * time.Second)
+	for time.Now().Before(deadline) {
+		var status NodeStatus
+		if err := json.Unmarshal(get(t, m, "/node/status").Body.Bytes(), &status); err != nil {
+			t.Fatalf("decode status: %v", err)
+		}
+		if status.Error != "" {
+			t.Fatalf("download failed: %s", status.Error)
+		}
+		if status.Installed {
+			for name, want := range map[string][]byte{nodeJarName: jar, nodeConfName: conf} {
+				got, err := os.ReadFile(filepath.Join(cacheDir, "aint-desktop", "node", name))
+				if err != nil {
+					t.Fatalf("read %s: %v", name, err)
+				}
+				if !bytes.Equal(got, want) {
+					t.Errorf("%s = %d bytes, want %d", name, len(got), len(want))
+				}
+			}
+			return
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	t.Fatal("the node download did not finish")
 }

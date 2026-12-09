@@ -28,8 +28,12 @@ func init() {
 // routes registers all HTTP routes on the given macaron instance. logo is the
 // image the page displays.
 func routes(m *macaron.Macaron, logo []byte) {
-	m.Get("/", helloView)
+	m.Get("/", indexView)
 	m.Get(logoPath, logoView(logo))
+	m.Get("/static/bootstrap.min.css", bootstrapCSSView)
+	m.Get("/static/bootstrap.bundle.min.js", bootstrapJSView)
+	m.Get("/node/status", nodeStatusView)
+	m.Post("/node/download", nodeDownloadView)
 }
 
 // Start runs the Aint Desktop backend, shows the system tray icon and opens the
