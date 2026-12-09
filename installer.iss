@@ -148,7 +148,7 @@ var
   DownloadPage: TDownloadWizardPage;
   { URL of the node jar in the latest aint release. }
   AintJarUrl: String;
-  { True once the node files are in {tmp}, so they are downloaded only once. }
+  { True once the node files are in the temp folder, so they are downloaded once. }
   DownloadsPrepared: Boolean;
 
 { True when setup still has to install the Java runtime. }
@@ -176,7 +176,7 @@ begin
 end;
 
 { Returns the position of Sub in S at or after Start, or 0 when there is none. }
-function PosFrom(const Sub, S: AnsiString; Start: Integer): Integer;
+function PosFrom(const Sub, S: String; Start: Integer): Integer;
 begin
   Result := Pos(Sub, Copy(S, Start, Length(S) - Start + 1));
   if Result > 0 then
@@ -186,23 +186,29 @@ end;
 { Asks GitHub for the latest aint release and remembers the URL of its node jar. }
 function ResolveAintJar: Boolean;
 var
-  Json: AnsiString;
-  Start, Stop: Integer;
+  Lines: TStringList;
+  Json: String;
+  I, Start, Stop: Integer;
 begin
   Result := False;
   AintJarUrl := '';
+  Json := '';
 
+  Lines := TStringList.Create;
   try
-    DownloadTemporaryFile(AintReleasesApi, 'aint-release.json', '', nil);
-  except
-    Log('Could not query the latest aint release: ' + GetExceptionMessage);
-    Exit;
-  end;
+    try
+      DownloadTemporaryFile(AintReleasesApi, 'aint-release.json', '', nil);
+      Lines.LoadFromFile(ExpandConstant('{tmp}\aint-release.json'));
+    except
+      Log('Could not read the latest aint release: ' + GetExceptionMessage);
+      Exit;
+    end;
 
-  if not LoadStringFromFile(ExpandConstant('{tmp}\aint-release.json'), Json) then
-  begin
-    Log('Could not read the latest aint release information.');
-    Exit;
+    { Join the lines, so the search does not depend on the JSON formatting. }
+    for I := 0 to Lines.Count - 1 do
+      Json := Json + Lines[I];
+  finally
+    Lines.Free;
   end;
 
   Start := Pos(AintJarAssetKey, Json);
@@ -227,9 +233,9 @@ begin
     Log('Latest aint node jar: ' + AintJarUrl);
 end;
 
-{ Downloads the node jar and aint.conf to {tmp}, where the [Files] entries pick
-  them up, showing the download progress. Returns False when they could not be
-  downloaded, so setup stops instead of installing without the node. }
+// Downloads the node jar and aint.conf to the temp folder, where the [Files]
+// entries pick them up, showing the download progress. Returns False when they
+// could not be downloaded, so setup stops instead of installing without the node.
 function PrepareDownloads: Boolean;
 var
   Error: String;
