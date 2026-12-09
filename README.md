@@ -83,3 +83,6 @@ Bump the version in `version.iss`, then push to the `release` branch (or run the
 
 and publishes them as a GitHub Release tagged `v<version>`. Pushes to other
 branches (including `main`) only run the tests you run locally — no CI builds.
+
+The macOS `.dmg` target is currently disabled in the workflow (the macOS runner
+is often queued for a long time); `./build-dmg.sh` still works locally on macOS.

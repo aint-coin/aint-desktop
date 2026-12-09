@@ -1,12 +1,14 @@
-# Builds the Debian package (.deb), the Windows installer (.exe), and the macOS
-# disk image (.dmg), then publishes them as a GitHub Release whenever a change
-# is pushed to the `release` branch (or the workflow is run manually).
+# Builds the Debian package (.deb) and the Windows installer (.exe), then
+# publishes them as a GitHub Release whenever a change is pushed to the
+# `release` branch (or the workflow is run manually).
 #
 # The release tag/name come from the version in `version.iss` (single source
 # of truth), e.g. version "0.1.0" -> tag "v0.1.0" and assets:
 #   dist/aint-desktop_0.1.0_amd64.deb
 #   dist/aint-desktop-setup-0.1.0.exe
-#   dist/Aint-Desktop-0.1.0.dmg
+#
+# The macOS disk image (.dmg) target is currently disabled (see the
+# commented-out `build-macos` job below).
 name: Release
 
 on:
@@ -86,48 +88,51 @@ jobs:
           if-no-files-found: error
 
   # ---------------------------------------------------------------------------
-  # macOS disk image (.dmg)
+  # macOS disk image (.dmg) — DISABLED.
+  #
+  # macOS runners are frequently queued for a long time, which holds up the
+  # other artifacts and the release. Re-enable by uncommenting this job, adding
+  # `build-macos` back to the `needs` of the release job, and restoring the
+  # `artifacts/dmg/*.dmg` argument in the "Create GitHub Release" step.
+  #
+  #   build-macos:
+  #     name: Build .dmg
+  #     runs-on: macos-latest
+  #     steps:
+  #       - name: Checkout
+  #         uses: actions/checkout@v4
+  #
+  #       - name: Set up Go
+  #         uses: actions/setup-go@v5
+  #         with:
+  #           go-version-file: go.mod
+  #           cache: true
+  #
+  #       - name: Build universal binary (arm64 + amd64)
+  #         run: |
+  #           mkdir -p bin
+  #           CGO_ENABLED=1 GOOS=darwin GOARCH=arm64 go build -trimpath -ldflags "-s -w" -o bin/aint-desktop-arm64 .
+  #           CGO_ENABLED=1 GOOS=darwin GOARCH=amd64 go build -trimpath -ldflags "-s -w" -o bin/aint-desktop-amd64 .
+  #           lipo -create bin/aint-desktop-arm64 bin/aint-desktop-amd64 -output bin/aint-desktop
+  #           rm -f bin/aint-desktop-arm64 bin/aint-desktop-amd64
+  #
+  #       - name: Package .app and .dmg
+  #         run: ./build-dmg.sh
+  #
+  #       - name: Upload .dmg artifact
+  #         uses: actions/upload-artifact@v4
+  #         with:
+  #           name: dmg
+  #           path: dist/*.dmg
+  #           if-no-files-found: error
   # ---------------------------------------------------------------------------
-  build-macos:
-    name: Build .dmg
-    runs-on: macos-latest
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Set up Go
-        uses: actions/setup-go@v5
-        with:
-          go-version-file: go.mod
-          cache: true
-
-      - name: Build universal binary (arm64 + amd64)
-        run: |
-          mkdir -p bin
-          # Native arm64 build (the macOS runner is Apple Silicon).
-          CGO_ENABLED=1 GOOS=darwin GOARCH=arm64 go build -trimpath -ldflags "-s -w" -o bin/aint-desktop-arm64 .
-          # Cross-compile the amd64 slice; Xcode's SDK is universal, so cgo
-          # (the Objective-C web view) builds for both architectures.
-          CGO_ENABLED=1 GOOS=darwin GOARCH=amd64 go build -trimpath -ldflags "-s -w" -o bin/aint-desktop-amd64 .
-          lipo -create bin/aint-desktop-arm64 bin/aint-desktop-amd64 -output bin/aint-desktop
-          rm -f bin/aint-desktop-arm64 bin/aint-desktop-amd64
-
-      - name: Package .app and .dmg
-        run: ./build-dmg.sh
-
-      - name: Upload .dmg artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: dmg
-          path: dist/*.dmg
-          if-no-files-found: error
 
   # ---------------------------------------------------------------------------
   # Publish a GitHub Release with all artifacts.
   # ---------------------------------------------------------------------------
   release:
     name: Publish GitHub Release
-    needs: [build-deb, build-exe, build-macos]
+    needs: [build-deb, build-exe]
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -159,10 +164,10 @@ jobs:
           # re-pushing the release branch with an unchanged version still works.
           gh release delete "$TAG" --yes --cleanup-tag 2>/dev/null || true
 
+          # The macOS disk image (.dmg) is disabled; see the build-macos job.
           gh release create "$TAG" \
             artifacts/deb/*.deb \
             artifacts/exe/*.exe \
-            artifacts/dmg/*.dmg \
             --title "Aint Desktop ${VERSION}" \
             --target "$GITHUB_SHA" \
             --generate-notes
