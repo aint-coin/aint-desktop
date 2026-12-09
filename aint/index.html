@@ -17,7 +17,7 @@
     <div class="card border-0 shadow-sm mt-5 d-none" id="node">
       <div class="card-body text-center p-4">
         <h1 class="h5 card-title mb-3">Aint Node</h1>
-        <p class="card-text text-body-secondary mb-4" id="node-text">
+        <p class="card-text text-body-secondary mb-4">
           The Aint node is not on this computer yet. Download the latest node
           and its configuration to get started.
         </p>
@@ -40,75 +40,18 @@
       Aint Node downloaded.
     </div>
 
+    <!-- The three nodes, one row each. -->
+    <div class="card border-0 shadow-sm mt-4 d-none" id="nodes">
+      <div class="card-body p-4">
+        <h1 class="h6 text-uppercase text-body-secondary text-center mb-3">Aint Nodes</h1>
+        <ul class="list-group list-group-flush" id="node-list"></ul>
+      </div>
+    </div>
+
     <div class="alert alert-danger mt-4 d-none" role="alert" id="node-error"></div>
   </main>
 
   <script src="/static/bootstrap.bundle.min.js"></script>
-  <script>
-    (function () {
-      "use strict";
-
-      var card = document.getElementById("node");
-      var button = document.getElementById("node-download");
-      var progress = document.getElementById("node-progress");
-      var bar = document.getElementById("node-bar");
-      var progressText = document.getElementById("node-progress-text");
-      var done = document.getElementById("node-done");
-      var error = document.getElementById("node-error");
-
-      function megabytes(bytes) {
-        return (bytes / 1048576).toFixed(1) + " MB";
-      }
-
-      function render(status) {
-        error.classList.toggle("d-none", !status.error);
-        if (status.error) {
-          error.textContent = "Download failed: " + status.error;
-        }
-
-        if (status.installed) {
-          card.classList.add("d-none");
-          done.classList.remove("d-none");
-          return;
-        }
-
-        done.classList.add("d-none");
-        card.classList.remove("d-none");
-        button.disabled = status.downloading;
-
-        if (!status.downloading) {
-          progress.classList.add("d-none");
-          progressText.classList.add("d-none");
-          return;
-        }
-
-        var percent = status.total > 0
-          ? Math.min(100, Math.round(status.downloaded * 100 / status.total))
-          : 0;
-        progress.classList.remove("d-none");
-        progressText.classList.remove("d-none");
-        bar.style.width = percent + "%";
-        progress.setAttribute("aria-valuenow", percent);
-        progressText.textContent = status.total > 0
-          ? percent + "% of " + megabytes(status.total) + " (" + megabytes(status.downloaded) + ")"
-          : megabytes(status.downloaded) + " downloaded";
-      }
-
-      function refresh() {
-        fetch("/node/status", { cache: "no-store" })
-          .then(function (response) { return response.json(); })
-          .then(render)
-          .catch(function () { /* the backend is not reachable yet */ });
-      }
-
-      button.addEventListener("click", function () {
-        button.disabled = true;
-        fetch("/node/download", { method: "POST" }).then(refresh).catch(refresh);
-      });
-
-      refresh();
-      setInterval(refresh, 500);
-    })();
-  </script>
+  <script src="/static/app.js"></script>
 </body>
 </html>

@@ -32,8 +32,12 @@ func routes(m *macaron.Macaron, logo []byte) {
 	m.Get(logoPath, logoView(logo))
 	m.Get("/static/bootstrap.min.css", bootstrapCSSView)
 	m.Get("/static/bootstrap.bundle.min.js", bootstrapJSView)
+	m.Get("/static/app.js", appJSView)
 	m.Get("/node/status", nodeStatusView)
 	m.Post("/node/download", nodeDownloadView)
+	m.Get("/nodes", nodesStatusView)
+	m.Post("/nodes/start", nodesStartView)
+	m.Post("/nodes/stop", nodesStopView)
 }
 
 // Start runs the Aint Desktop backend, shows the system tray icon and opens the

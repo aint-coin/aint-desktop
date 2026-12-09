@@ -18,6 +18,21 @@ are missing it shows a *Download Aint Node* button, downloads the latest
 `aint-all-*.jar` and `aint.conf` from the aint-coin/aint GitHub releases while
 showing the progress, and then reports *Aint Node downloaded.*
 
+From then on the window lists three nodes, each with a status dot and a
+Start/Stop button. Every node runs in its own directory next to the application
+— `node1`, `node2`, `node3` in the directory Aint Desktop was started from —
+created on the node's first start with:
+
+* `seedN.txt` and `aintN.conf`: a base58 seed of 64 random bytes (the same value
+  goes into the wallet section of the configuration) and a copy of the downloaded
+  `aint.conf` with its own data directory, its own peer port (7331, 7332, 7333)
+  and, on nodes 2 and 3, the REST API switched off — only node 1 serves it;
+* `nodeN.log`, the node's output, and the node's own data.
+
+Nodes are started with `java -jar aint-all.jar nodeN/aintN.conf` and stopped with
+SIGTERM, so they can close their database. The running state is kept in memory:
+after restarting Aint Desktop the window shows the nodes as stopped.
+
 ## Layout
 
 ```
@@ -27,7 +42,9 @@ showing the progress, and then reports *Aint Node downloaded.*
 │   ├── macaron.go              macaron setup, routes and handlers
 │   ├── index.html              page the window shows (Bootstrap, logo, node download)
 │   ├── node.go                 downloads the Aint node from the GitHub releases
-│   ├── static/                 Bootstrap, embedded so the page works offline
+│   ├── nodes.go                runs the three nodes (node1, node2, node3)
+│   ├── base58.go               encodes seeds the way the node does
+│   ├── static/                 Bootstrap and the page's script, embedded
 │   ├── tray.go                 system tray icon and menu
 │   └── window.go               native web view window (browser fallback)
 ├── assets/                     app icon (SVG/PNG/ICO) and the logo shown in the window

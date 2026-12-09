@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"log"
 	"net/http"
+	"strconv"
 
 	macaron "gopkg.in/macaron.v1"
 )
@@ -19,6 +20,9 @@ var bootstrapCSS []byte
 
 //go:embed static/bootstrap.bundle.min.js
 var bootstrapJS []byte
+
+//go:embed static/app.js
+var appJS []byte
 
 // logoPath is the URL the page loads the application logo from.
 const logoPath = "/logo.png"
@@ -55,6 +59,11 @@ func bootstrapJSView(ctx *macaron.Context) {
 	writeBody(ctx, "text/javascript; charset=utf-8", bootstrapJS)
 }
 
+// appJSView serves the page's own script.
+func appJSView(ctx *macaron.Context) {
+	writeBody(ctx, "text/javascript; charset=utf-8", appJS)
+}
+
 // nodeStatusView reports whether the node is downloaded and how far a running
 // download has got.
 func nodeStatusView(ctx *macaron.Context) {
@@ -66,6 +75,32 @@ func nodeStatusView(ctx *macaron.Context) {
 func nodeDownloadView(ctx *macaron.Context) {
 	nodeState.Start()
 	writeJSON(ctx, http.StatusAccepted, nodeState.Status())
+}
+
+// nodesStatusView reports the three nodes.
+func nodesStatusView(ctx *macaron.Context) {
+	writeJSON(ctx, http.StatusOK, map[string]interface{}{"nodes": nodes.Status()})
+}
+
+// nodesStartView and nodesStopView start and stop one node, chosen by the
+// request's index parameter.
+func nodesStartView(ctx *macaron.Context) { nodeAction(ctx, nodes.Start) }
+func nodesStopView(ctx *macaron.Context)  { nodeAction(ctx, nodes.Stop) }
+
+// nodeAction applies action to the node named in the index parameter and answers
+// with the state of all three nodes.
+func nodeAction(ctx *macaron.Context, action func(int) error) {
+	index, err := strconv.Atoi(ctx.Query("index"))
+	if err != nil {
+		writeJSON(ctx, http.StatusBadRequest, map[string]string{"error": "index must be a number"})
+		return
+	}
+
+	if err := action(index); err != nil {
+		log.Printf("node %d: %v", index, err)
+	}
+
+	writeJSON(ctx, http.StatusOK, map[string]interface{}{"nodes": nodes.Status()})
 }
 
 // writeBody writes body with the given content type, answering 404 when there is
