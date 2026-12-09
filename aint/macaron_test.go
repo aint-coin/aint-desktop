@@ -36,6 +36,12 @@ func TestHelloView(t *testing.T) {
 	if !strings.Contains(page, "max-width: min(200px, 100%)") {
 		t.Error("the logo is not capped at 200px wide")
 	}
+	if !strings.Contains(page, "align-items: flex-start") {
+		t.Error("the logo is not aligned to the top of the window")
+	}
+	if !strings.Contains(page, "padding: 50px") {
+		t.Error("the logo has no 50px margin at the top")
+	}
 }
 
 // TestLogoView guards the logo the page displays: the route serves the embedded
