@@ -5,6 +5,24 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Aint Desktop</title>
   <link rel="stylesheet" href="/static/bootstrap.min.css">
+  <style>
+    /* One row per node: dot, name, address, button, at least 30px apart. */
+    .node-row {
+      display: flex;
+      align-items: center;
+      column-gap: 30px;
+      padding-left: 0;
+      padding-right: 0;
+    }
+
+    .node-address {
+      font-size: 0.85rem;
+      color: var(--bs-secondary-color);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+  </style>
 </head>
 <body class="bg-white">
   <!-- The logo sits on its own, 50px below the top of the window: it must not

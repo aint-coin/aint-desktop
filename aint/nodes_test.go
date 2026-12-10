@@ -19,6 +19,13 @@ const sampleNodeConf = `aint {
     password = ""
   }
 
+  blockchain {
+    type = CUSTOM
+    custom {
+      address-scheme-character = "7"
+    }
+  }
+
   miner {
     enable = yes
   }
@@ -96,6 +103,41 @@ func TestConfigureNode(t *testing.T) {
 	}
 }
 
+// TestNodeAddressOf checks that a node set up before addresses were kept gets its
+// address file written again, and that a node that was never set up has none.
+func TestNodeAddressOf(t *testing.T) {
+	workingDir := t.TempDir()
+	t.Chdir(workingDir)
+
+	if err := os.WriteFile(filepath.Join(workingDir, nodeConfName), []byte(sampleNodeConf), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	if address := nodeAddressOf(1); address != "" {
+		t.Errorf("address of an unprepared node = %q, want none", address)
+	}
+
+	if _, err := prepareNode(1); err != nil {
+		t.Fatalf("prepareNode: %v", err)
+	}
+
+	want := nodeAddressOf(1)
+	if want == "" {
+		t.Fatal("a prepared node has no address")
+	}
+
+	if err := os.Remove(nodeAddressPath(1)); err != nil {
+		t.Fatal(err)
+	}
+
+	if address := nodeAddressOf(1); address != want {
+		t.Errorf("recovered address = %q, want %q", address, want)
+	}
+	if _, err := os.Stat(nodeAddressPath(1)); err != nil {
+		t.Errorf("the address file was not written again: %v", err)
+	}
+}
+
 // TestPrepareNode checks that the first run creates node1 with its seed and
 // configuration, and that a second run leaves them alone.
 func TestPrepareNode(t *testing.T) {
@@ -144,6 +186,14 @@ func TestPrepareNode(t *testing.T) {
 	}
 	if !strings.Contains(string(conf), dir) {
 		t.Errorf("the configuration does not use %s as its directory", dir)
+	}
+
+	address, err := os.ReadFile(filepath.Join(dir, "address1.txt"))
+	if err != nil {
+		t.Fatalf("read the address: %v", err)
+	}
+	if want, _ := nodeAddress(base58Encode([]byte(mnemonic)), '7'); strings.TrimSpace(string(address)) != want {
+		t.Errorf("address = %q, want %q", strings.TrimSpace(string(address)), want)
 	}
 
 	info, err := os.Stat(confPath)

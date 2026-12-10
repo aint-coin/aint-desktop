@@ -54,38 +54,41 @@
 
   function nodeRow(node) {
     var item = document.createElement("li");
-    item.className = "list-group-item d-flex align-items-center px-0";
+    item.className = "list-group-item node-row";
 
     var dot = document.createElement("span");
-    dot.className = "d-inline-block rounded-circle me-3 " + (node.running ? "bg-success" : "bg-danger");
+    dot.className = "d-inline-block rounded-circle flex-shrink-0 " + (node.running ? "bg-success" : "bg-danger");
     dot.style.width = "12px";
     dot.style.height = "12px";
     dot.title = node.running ? "running" : "stopped";
 
     var label = document.createElement("span");
-    label.className = "me-auto fw-semibold";
+    label.className = "fw-semibold flex-shrink-0";
     label.textContent = "Node " + node.index;
 
+    // The address sits between the name and the button; an error takes its place.
+    var middle = document.createElement("span");
+    middle.className = "node-address flex-grow-1";
     if (node.error) {
-      var message = document.createElement("span");
-      message.className = "small text-danger text-end me-3";
-      message.textContent = node.error;
-      item.appendChild(dot);
-      item.appendChild(label);
-      item.appendChild(message);
-    } else {
-      item.appendChild(dot);
-      item.appendChild(label);
+      middle.classList.add("text-danger");
+      middle.textContent = node.error;
+    } else if (node.address) {
+      middle.textContent = node.address;
+      middle.title = node.address;
     }
 
     var action = document.createElement("button");
     action.type = "button";
-    action.className = "btn btn-sm " + (node.running ? "btn-secondary" : "btn-danger");
+    action.className = "btn btn-sm flex-shrink-0 " + (node.running ? "btn-secondary" : "btn-danger");
     action.textContent = (node.running ? "Stop Node " : "Start Node ") + node.index;
     action.addEventListener("click", function () {
       action.disabled = true;
       send(node.running ? "/nodes/stop" : "/nodes/start", node.index);
     });
+
+    item.appendChild(dot);
+    item.appendChild(label);
+    item.appendChild(middle);
     item.appendChild(action);
 
     return item;

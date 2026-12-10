@@ -37,6 +37,11 @@ created on the node's first start with:
   (which is how the node stores seeds), its own data directory, its own peer port
   (7331, 7332, 7333) and, on nodes 2 and 3, the REST API switched off — only
   node 1 serves it;
+* `addressN.txt`: the address of the node's account, in the form the node shows
+  for it. It is derived from the seed in the same way the node derives it (an
+  ML-DSA-87 key pair from the seed, then the account hash of its public key, so
+  the derivation stays offline and nodes 2 and 3 need no REST API to report it);
+  the window shows it next to the node's name;
 * `nodeN.log`, the node's output, and the node's own data.
 
 Nodes are started with `java -XX:+ExitOnOutOfMemoryError

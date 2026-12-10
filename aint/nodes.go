@@ -49,6 +49,7 @@ type NodeRunnerStatus struct {
 	Index    int    `json:"index"`
 	Running  bool   `json:"running"`
 	Prepared bool   `json:"prepared"`
+	Address  string `json:"address,omitempty"`
 	Error    string `json:"error,omitempty"`
 }
 
@@ -65,6 +66,7 @@ func (c *nodesController) Status() []NodeRunnerStatus {
 			Running:  runner.running,
 			Prepared: nodePrepared(i + 1),
 		}
+		status.Address = nodeAddressOf(i + 1)
 		if runner.err != nil {
 			status.Error = runner.err.Error()
 		}
@@ -287,7 +289,10 @@ func prepareNode(index int) (string, error) {
 		return "", fmt.Errorf("write the seed: %w", err)
 	}
 
-	conf, err := configureNode(sample, dir, base58Encode([]byte(mnemonic)), index)
+	// The node reads the seed base58 encoded from its configuration.
+	seed := base58Encode([]byte(mnemonic))
+
+	conf, err := configureNode(sample, dir, seed, index)
 	if err != nil {
 		return "", err
 	}
@@ -295,6 +300,12 @@ func prepareNode(index int) (string, error) {
 	// The configuration holds the seed, so keep it private as well.
 	if err := os.WriteFile(nodeConfPath(index), []byte(conf), 0o600); err != nil {
 		return "", fmt.Errorf("write the configuration: %w", err)
+	}
+
+	// The address is only shown in the window, so a failure to derive it must not
+	// keep the node from starting.
+	if err := writeNodeAddress(index, seed, conf); err != nil {
+		log.Printf("node %d: %v", index, err)
 	}
 
 	return dir, nil
@@ -462,4 +473,59 @@ func (c *nodesController) kill(index int) {
 	if cmd != nil {
 		cmd.Process.Kill()
 	}
+}
+
+// nodeAddressPath is the file holding node index's address.
+func nodeAddressPath(index int) string {
+	return filepath.Join(nodeDirFor(index), fmt.Sprintf("address%d.txt", index))
+}
+
+// writeNodeAddress stores the address of node index, derived from its seed.
+func writeNodeAddress(index int, seed, conf string) error {
+	chainID, err := chainIDFromConfig(conf)
+	if err != nil {
+		return err
+	}
+
+	address, err := nodeAddress(seed, chainID)
+	if err != nil {
+		return fmt.Errorf("derive the address of node %d: %w", index, err)
+	}
+
+	if err := os.WriteFile(nodeAddressPath(index), []byte(address+"\n"), 0o644); err != nil {
+		return fmt.Errorf("write the address: %w", err)
+	}
+	return nil
+}
+
+// nodeAddressOf returns the address of node index, or "" when the node has not
+// been set up yet. A node set up before the address was kept gets its address
+// file written on the first look.
+func nodeAddressOf(index int) string {
+	if address, err := os.ReadFile(nodeAddressPath(index)); err == nil {
+		return strings.TrimSpace(string(address))
+	}
+
+	seed, err := os.ReadFile(nodeSeedPath(index))
+	if err != nil {
+		return ""
+	}
+	conf, err := os.ReadFile(nodeConfPath(index))
+	if err != nil {
+		return ""
+	}
+
+	// seedN.txt holds the words; the node's configuration holds them base58 encoded.
+	encoded := base58Encode([]byte(strings.TrimSpace(string(seed))))
+
+	if err := writeNodeAddress(index, encoded, string(conf)); err != nil {
+		log.Printf("node %d: %v", index, err)
+		return ""
+	}
+
+	address, err := os.ReadFile(nodeAddressPath(index))
+	if err != nil {
+		return ""
+	}
+	return strings.TrimSpace(string(address))
 }
