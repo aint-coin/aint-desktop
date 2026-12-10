@@ -164,10 +164,21 @@ jobs:
           # re-pushing the release branch with an unchanged version still works.
           gh release delete "$TAG" --yes --cleanup-tag 2>/dev/null || true
 
+          # A version can bring its own notes (docs/release-notes/vX.Y.Z.md);
+          # without them GitHub writes them from the commits.
+          NOTES_FILE="docs/release-notes/${TAG}.md"
+          if [ -f "$NOTES_FILE" ]; then
+            NOTES=(--notes-file "$NOTES_FILE")
+            echo "using the release notes in $NOTES_FILE"
+          else
+            NOTES=(--generate-notes)
+            echo "no $NOTES_FILE, letting GitHub generate the notes"
+          fi
+
           # The macOS disk image (.dmg) is disabled; see the build-macos job.
           gh release create "$TAG" \
             artifacts/deb/*.deb \
             artifacts/exe/*.exe \
             --title "Aint Desktop ${VERSION}" \
             --target "$GITHUB_SHA" \
-            --generate-notes
+            "${NOTES[@]}"

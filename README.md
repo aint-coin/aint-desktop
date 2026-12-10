@@ -75,6 +75,7 @@ the window shows the nodes as stopped.
 │   ├── tray.go                 system tray icon and menu
 │   └── window.go               native web view window (browser fallback)
 ├── assets/                     app icon (SVG/PNG/ICO) and the logo shown in the window
+├── docs/release-notes/         the notes each release carries (v1.0.1.md, ...)
 ├── packaging/debian/           Debian package skeleton (.deb)
 ├── third_party/webview_go/     patched webview_go bindings (WebKitGTK 4.1, SetIcon)
 ├── tools/rendericons/          rasterizes the SVG icon for the icon theme
@@ -164,6 +165,10 @@ Bump the version in `version.iss`, then push to the `release` branch (or run the
 
 and publishes them as a GitHub Release tagged `v<version>`. Pushes to other
 branches (including `main`) only run the tests you run locally — no CI builds.
+
+The release notes come from `docs/release-notes/v<version>.md` when that file
+exists — write one for every version that brings something worth explaining —
+and from the commits themselves (`--generate-notes`) when it does not.
 
 The macOS `.dmg` target is currently disabled in the workflow (the macOS runner
 is often queued for a long time); `./build-dmg.sh` still works locally on macOS.
