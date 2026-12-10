@@ -169,5 +169,8 @@ func openBrowser(url string) error {
 		cmd = exec.Command("xdg-open", url)
 	}
 
+	// The browser is started without a console window on Windows too.
+	runInBackground(cmd)
+
 	return cmd.Start()
 }

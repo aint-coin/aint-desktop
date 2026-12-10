@@ -123,6 +123,8 @@ func (c *nodesController) Start(index int) error {
 	cmd.Dir = dir
 	cmd.Stdout = logFile
 	cmd.Stderr = logFile
+	// No console window for the node on Windows.
+	runInBackground(cmd)
 
 	if err := cmd.Start(); err != nil {
 		runner.err = fmt.Errorf("start %s: %w", javaPath, err)

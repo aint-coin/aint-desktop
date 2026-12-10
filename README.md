@@ -50,8 +50,10 @@ Oracle, Microsoft, Zulu) and only then `PATH`, so the JRE the installer puts in
 place is found even by an application that still has the environment it was
 started with. A node that has not exited a minute after being asked to stop is
 killed. Quitting Aint Desktop — from the tray, or with Ctrl+C/a SIGTERM — stops
-every running node first, so nothing is left behind. The running state is kept in
-memory: after restarting Aint Desktop the window shows the nodes as stopped.
+every running node first, so nothing is left behind. On Windows the nodes are
+started without a console window (`CREATE_NO_WINDOW`), so nothing pops up over
+the window. The running state is kept in memory: after restarting Aint Desktop
+the window shows the nodes as stopped.
 
 ## Layout
 
