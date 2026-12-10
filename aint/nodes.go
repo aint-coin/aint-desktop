@@ -104,6 +104,12 @@ func (c *nodesController) Start(index int) error {
 		return err
 	}
 
+	javaPath, err := javaExecutable()
+	if err != nil {
+		runner.err = err
+		return err
+	}
+
 	logFile, err := os.OpenFile(filepath.Join(dir, fmt.Sprintf("node%d.log", index)),
 		os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o644)
 	if err != nil {
@@ -113,13 +119,13 @@ func (c *nodesController) Start(index int) error {
 	defer logFile.Close()
 
 	confPath := filepath.Join(dir, fmt.Sprintf("aint%d.conf", index))
-	cmd := exec.Command(javaCommand, javaArgs(jarPath, confPath)...)
+	cmd := exec.Command(javaPath, javaArgs(jarPath, confPath)...)
 	cmd.Dir = dir
 	cmd.Stdout = logFile
 	cmd.Stderr = logFile
 
 	if err := cmd.Start(); err != nil {
-		runner.err = fmt.Errorf("start %s: %w", javaCommand, err)
+		runner.err = fmt.Errorf("start %s: %w", javaPath, err)
 		return runner.err
 	}
 
