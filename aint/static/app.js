@@ -66,15 +66,24 @@
     label.className = "fw-semibold flex-shrink-0";
     label.textContent = "Node " + node.index;
 
-    // The address sits between the name and the button; an error takes its place.
-    var middle = document.createElement("span");
-    middle.className = "node-address flex-grow-1";
+    // The address sits between the name and the button, with an error below it
+    // when the node has something to report.
+    var middle = document.createElement("div");
+    middle.className = "node-middle flex-grow-1";
+
+    if (node.address) {
+      var address = document.createElement("div");
+      address.className = "node-address";
+      address.textContent = node.address;
+      address.title = node.address;
+      middle.appendChild(address);
+    }
+
     if (node.error) {
-      middle.classList.add("text-danger");
-      middle.textContent = node.error;
-    } else if (node.address) {
-      middle.textContent = node.address;
-      middle.title = node.address;
+      var message = document.createElement("div");
+      message.className = "node-error text-danger";
+      message.textContent = node.error;
+      middle.appendChild(message);
     }
 
     var action = document.createElement("button");

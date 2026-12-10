@@ -15,12 +15,24 @@
       padding-right: 0;
     }
 
-    .node-address {
+    .node-middle {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      min-width: 0;
+    }
+
+    .node-address,
+    .node-error {
       font-size: 0.85rem;
-      color: var(--bs-secondary-color);
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
+    }
+
+    .node-address {
+      font-family: var(--bs-font-monospace);
+      color: var(--bs-secondary-color);
     }
   </style>
 </head>
