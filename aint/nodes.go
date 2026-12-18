@@ -480,52 +480,64 @@ func nodeAddressPath(index int) string {
 	return filepath.Join(nodeDirFor(index), fmt.Sprintf("address%d.txt", index))
 }
 
-// writeNodeAddress stores the address of node index, derived from its seed.
-func writeNodeAddress(index int, seed, conf string) error {
+// addressFromConfig derives the address of the node whose configuration is conf,
+// from the seed the node itself uses.
+func addressFromConfig(seed, conf string) (string, error) {
 	chainID, err := chainIDFromConfig(conf)
 	if err != nil {
-		return err
+		return "", err
 	}
+	return nodeAddress(seed, chainID)
+}
 
-	address, err := nodeAddress(seed, chainID)
-	if err != nil {
-		return fmt.Errorf("derive the address of node %d: %w", index, err)
-	}
-
+// storeNodeAddress writes address to node index's address file.
+func storeNodeAddress(index int, address string) error {
 	if err := os.WriteFile(nodeAddressPath(index), []byte(address+"\n"), 0o644); err != nil {
 		return fmt.Errorf("write the address: %w", err)
 	}
 	return nil
 }
 
-// nodeAddressOf returns the address of node index, or "" when the node has not
-// been set up yet. A node set up before the address was kept gets its address
-// file written on the first look.
-func nodeAddressOf(index int) string {
-	if address, err := os.ReadFile(nodeAddressPath(index)); err == nil {
-		return strings.TrimSpace(string(address))
-	}
-
-	seed, err := os.ReadFile(nodeSeedPath(index))
+// writeNodeAddress stores the address of node index, derived from its seed.
+func writeNodeAddress(index int, seed, conf string) error {
+	address, err := addressFromConfig(seed, conf)
 	if err != nil {
-		return ""
+		return fmt.Errorf("derive the address of node %d: %w", index, err)
 	}
+	return storeNodeAddress(index, address)
+}
+
+// nodeAddressOf returns the address of node index, or "" when the node has not
+// been set up yet. The address is derived from the seed in the node's
+// configuration on every call, since that is the seed the node runs with, so
+// addressN.txt never decides what the window shows: a file left behind by an
+// older version, or one written before the seed changed, is replaced.
+func nodeAddressOf(index int) string {
 	conf, err := os.ReadFile(nodeConfPath(index))
 	if err != nil {
 		return ""
 	}
 
-	// seedN.txt holds the words; the node's configuration holds them base58 encoded.
-	encoded := base58Encode([]byte(strings.TrimSpace(string(seed))))
+	seed, err := seedFromConfig(string(conf))
+	if err != nil {
+		// The node has no seed to derive an address from, e.g. because it will
+		// generate one on its first start.
+		return ""
+	}
 
-	if err := writeNodeAddress(index, encoded, string(conf)); err != nil {
+	address, err := addressFromConfig(seed, string(conf))
+	if err != nil {
 		log.Printf("node %d: %v", index, err)
 		return ""
 	}
 
-	address, err := os.ReadFile(nodeAddressPath(index))
-	if err != nil {
-		return ""
+	// Keep addressN.txt in step with the seed, so the copy next to the node stays
+	// right; the window shows the derived address either way.
+	if cached, err := os.ReadFile(nodeAddressPath(index)); err != nil || strings.TrimSpace(string(cached)) != address {
+		if err := storeNodeAddress(index, address); err != nil {
+			log.Printf("node %d: %v", index, err)
+		}
 	}
-	return strings.TrimSpace(string(address))
+
+	return address
 }

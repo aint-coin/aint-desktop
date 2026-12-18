@@ -46,3 +46,45 @@ func TestChainIDFromConfig(t *testing.T) {
 		t.Error("a configuration without an address scheme character was accepted")
 	}
 }
+
+// TestSeedFromConfig checks the seed is read from the wallet section — the exact
+// value the node runs with — and that the template's commented placeholder is
+// not mistaken for it.
+func TestSeedFromConfig(t *testing.T) {
+	const conf = `aint {
+  wallet {
+    seed = "BASE58SEED"
+    # seed = ""
+    password = ""
+  }
+}`
+
+	seed, err := seedFromConfig(conf)
+	if err != nil {
+		t.Fatalf("seedFromConfig: %v", err)
+	}
+	if seed != "BASE58SEED" {
+		t.Errorf("seed = %q, want %q", seed, "BASE58SEED")
+	}
+
+	if _, err := seedFromConfig(sampleNodeConf); err == nil {
+		t.Error("a configuration with only the commented placeholder was accepted")
+	}
+	if _, err := seedFromConfig("aint {\n  wallet {\n    seed = \"\"\n  }\n}"); err == nil {
+		t.Error("an empty seed was accepted")
+	}
+
+	// HOCON does not require the value to be quoted.
+	const bareConf = `aint {
+  wallet {
+    seed = BASE58SEED
+  }
+}`
+	bare, err := seedFromConfig(bareConf)
+	if err != nil {
+		t.Fatalf("seedFromConfig with a bare seed: %v", err)
+	}
+	if bare != "BASE58SEED" {
+		t.Errorf("bare seed = %q, want %q", bare, "BASE58SEED")
+	}
+}

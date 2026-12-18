@@ -82,3 +82,22 @@ func chainIDFromConfig(conf string) (byte, error) {
 	}
 	return match[1][0], nil
 }
+
+// walletSeed matches the seed line of the wallet section in the node
+// configuration. The seed may be quoted or bare, as HOCON allows; the
+// commented-out placeholders of the template start with a '#', so they are not
+// taken for the seed.
+var walletSeed = regexp.MustCompile(`(?m)^[ \t]*seed[ \t]*=[ \t]*"?([^"\s#]+)"?`)
+
+// seedFromConfig reads the seed the node itself uses: its configuration holds it
+// base58 encoded, the way the node's wallet expects it. A configuration without
+// a seed (the node generates one on its first start and keeps it in
+// wallet/wallet.dat) is an error, since its address cannot be known from the
+// files then.
+func seedFromConfig(conf string) (string, error) {
+	match := walletSeed.FindStringSubmatch(conf)
+	if match == nil || match[1] == "" {
+		return "", fmt.Errorf("the node configuration has no wallet seed")
+	}
+	return match[1], nil
+}

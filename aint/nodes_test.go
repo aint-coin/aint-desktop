@@ -136,6 +136,28 @@ func TestNodeAddressOf(t *testing.T) {
 	if _, err := os.Stat(nodeAddressPath(1)); err != nil {
 		t.Errorf("the address file was not written again: %v", err)
 	}
+
+	// An address file left behind by an older version (one that derived the
+	// address differently) does not decide what the window shows: the address is
+	// derived from the seed again and the file replaced.
+	if err := os.WriteFile(nodeAddressPath(1), []byte("2q4Sah436voHvv4suuzNSgAsLorKNpKjAQB\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if address := nodeAddressOf(1); address != want {
+		t.Errorf("address from a stale file = %q, want %q", address, want)
+	}
+	if updated, err := os.ReadFile(nodeAddressPath(1)); err != nil || strings.TrimSpace(string(updated)) != want {
+		t.Errorf("the stale address file was not replaced: %q (%v)", updated, err)
+	}
+
+	// seedN.txt is the user's copy of the words; the node runs with the seed in
+	// its configuration, so changing the copy must not change the address.
+	if err := os.WriteFile(nodeSeedPath(1), []byte("abandon ability able about above absent absorb abstract absurd abuse access accident\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if address := nodeAddressOf(1); address != want {
+		t.Errorf("address after seed1.txt changed = %q, want %q", address, want)
+	}
 }
 
 // TestPrepareNode checks that the first run creates node1 with its seed and
